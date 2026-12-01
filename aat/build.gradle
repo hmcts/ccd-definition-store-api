@@ -28,7 +28,7 @@ configurations {
 }
 
 dependencies {
-    implementation group: 'org.awaitility', name: 'awaitility', version: '4.3.0'
+    implementation group: 'org.awaitility', name: 'awaitility', version: '4.4.0'
 }
 
 tasks.named("processAatResources") {
