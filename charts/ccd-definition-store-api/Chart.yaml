@@ -2,7 +2,7 @@ description: Helm chart for the HMCTS CCD Definition Store
 name: ccd-definition-store-api
 apiVersion: v2
 home: https://github.com/hmcts/ccd-definition-store-api
-version: 1.6.40
+version: 1.6.41
 maintainers:
   - name: HMCTS CCD Dev Team
     email: ccd-devops@HMCTS.NET
@@ -13,7 +13,7 @@ dependencies:
     version: 6.1.2
     repository: 'oci://hmctsprod.azurecr.io/helm'
   - name: ccd-core
-    version: 9.3.2
+    version: 9.3.3
     repository: 'oci://hmctsprod.azurecr.io/helm'
     condition: ccd-core.enabled
   - name: ts-translation-service
