@@ -134,27 +134,33 @@ class JurisdictionsEndpointIT extends BaseTest {
 
     @ParameterizedTest
     @ValueSource(booleans = {false, true})
-    void shouldSelectOnlyCaseTypesWithTheRequestedOrderAndSortById(boolean filtered) throws Exception {
+    void shouldSelectOnlyCaseTypesWithTheRequestedOrderAndSortByName(boolean filtered) throws Exception {
         JurisdictionEntity primary = jurisdiction(PRIMARY);
-        caseType(primary, "ZuluMatch", 1, 51).setName("Alpha name");
-        caseType(primary, "AlphaMatch", 1, 51).setName("Zulu name");
+        caseType(primary, "ZuluMatch", 1, 51, "Alpha name");
+        caseType(primary, "AlphaMatch", 1, 51, "Zulu name");
         caseType(primary, "OtherOrder", 1, 7);
         caseType(primary, "WithoutOrder", 1, null);
         caseType(primary, "ChangedOrder", 1, 51);
         caseType(primary, "ChangedOrder", 2, 7);
         JurisdictionEntity secondary = jurisdiction(SECONDARY);
-        caseType(secondary, "SecondaryMatch", 1, 51);
+        caseType(secondary, "SecondaryAlphaMatch", 1, 51, "Tango name");
+        caseType(secondary, "SecondaryZuluMatch", 1, 51, "Bravo name");
         caseType(secondary, "SecondaryOther", 1, 1);
 
         JsonNode response = requestJurisdictions(filtered, 51);
 
         JsonNode primaryTypes = findJurisdiction(response, PRIMARY).get("case_types");
-        assertThat(primaryTypes).extracting(item -> item.get("id").asText())
-            .containsExactly("AlphaMatch", "ZuluMatch");
+        assertThat(primaryTypes).extracting(item ->
+            tuple(item.get("id").asText(), item.get("name").asText()))
+            .containsExactly(tuple("ZuluMatch", "Alpha name"), tuple("AlphaMatch", "Zulu name"));
         assertThat(primaryTypes).allSatisfy(item ->
             assertThat(item.get("caseTypesOrder").intValue()).isEqualTo(51));
-        assertThat(findJurisdiction(response, SECONDARY).get("case_types"))
-            .extracting(item -> item.get("id").asText()).containsExactly("SecondaryMatch");
+        JsonNode secondaryTypes = findJurisdiction(response, SECONDARY).get("case_types");
+        assertThat(secondaryTypes).extracting(item ->
+            tuple(item.get("id").asText(), item.get("name").asText()))
+            .containsExactly(tuple("SecondaryZuluMatch", "Bravo name"), tuple("SecondaryAlphaMatch", "Tango name"));
+        assertThat(secondaryTypes).allSatisfy(item ->
+            assertThat(item.get("caseTypesOrder").intValue()).isEqualTo(51));
     }
 
     @ParameterizedTest
@@ -247,11 +253,16 @@ class JurisdictionsEndpointIT extends BaseTest {
     }
 
     private CaseTypeEntity caseType(JurisdictionEntity jurisdiction, String reference, int version, Integer order) {
+        return caseType(jurisdiction, reference, version, order, reference + " name");
+    }
+
+    private CaseTypeEntity caseType(JurisdictionEntity jurisdiction, String reference, int version, Integer order,
+                                    String name) {
         CaseTypeEntity entity = new CaseTypeEntity();
         entity.setJurisdiction(jurisdiction);
         entity.setReference(reference);
         entity.setVersion(version);
-        entity.setName(reference + " name");
+        entity.setName(name);
         entity.setDescription("Case description");
         entity.setSecurityClassification(PUBLIC);
         entity.setCaseTypesOrder(order);

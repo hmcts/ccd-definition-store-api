@@ -1,7 +1,7 @@
 {
   "_guid_": "S-146.1",
   "_extends_": "F-146_Test_Base_Data",
-  "title": "AC01: filter by CaseTypesOrder and sort matching case types by ID",
+  "title": "AC01: filter by CaseTypesOrder and sort matching case types by name",
   "specs": [
     "an active profile in CCD",
     "contains a valid jurisdiction id",
@@ -36,54 +36,9 @@
               "__elementId__": "id"
             },
             {
-              "id": "F145_AMatch",
-              "description": "F-145 Zulu",
-              "name": "Zulu",
-              "states": "[[ANYTHING_PRESENT]]",
-              "events": "[[ANYTHING_PRESENT]]",
-              "acls": [],
-              "caseTypesOrder": 63
-            },
-            {
-              "id": "F145_BMatch",
-              "description": "F-145 Tango",
-              "name": "Tango",
-              "states": "[[ANYTHING_PRESENT]]",
-              "events": "[[ANYTHING_PRESENT]]",
-              "acls": [],
-              "caseTypesOrder": 63
-            },
-            {
-              "id": "F145_DMatch",
-              "description": "F-145 Sierra",
-              "name": "Sierra",
-              "states": "[[ANYTHING_PRESENT]]",
-              "events": "[[ANYTHING_PRESENT]]",
-              "acls": [],
-              "caseTypesOrder": 63
-            },
-            {
-              "id": "F145_HMatch",
-              "description": "F-145 Papa",
-              "name": "Papa",
-              "states": "[[ANYTHING_PRESENT]]",
-              "events": "[[ANYTHING_PRESENT]]",
-              "acls": [],
-              "caseTypesOrder": 63
-            },
-            {
-              "id": "F145_MMatch",
-              "description": "F-145 Kilo",
-              "name": "Kilo",
-              "states": "[[ANYTHING_PRESENT]]",
-              "events": "[[ANYTHING_PRESENT]]",
-              "acls": [],
-              "caseTypesOrder": 63
-            },
-            {
-              "id": "F145_QMatch",
-              "description": "F-145 Hotel",
-              "name": "Hotel",
+              "id": "F145_ZMatch",
+              "description": "F-145 Alpha",
+              "name": "Alpha",
               "states": "[[ANYTHING_PRESENT]]",
               "events": "[[ANYTHING_PRESENT]]",
               "acls": [],
@@ -99,9 +54,54 @@
               "caseTypesOrder": 63
             },
             {
-              "id": "F145_ZMatch",
-              "description": "F-145 Alpha",
-              "name": "Alpha",
+              "id": "F145_QMatch",
+              "description": "F-145 Hotel",
+              "name": "Hotel",
+              "states": "[[ANYTHING_PRESENT]]",
+              "events": "[[ANYTHING_PRESENT]]",
+              "acls": [],
+              "caseTypesOrder": 63
+            },
+            {
+              "id": "F145_MMatch",
+              "description": "F-145 Kilo",
+              "name": "Kilo",
+              "states": "[[ANYTHING_PRESENT]]",
+              "events": "[[ANYTHING_PRESENT]]",
+              "acls": [],
+              "caseTypesOrder": 63
+            },
+            {
+              "id": "F145_HMatch",
+              "description": "F-145 Papa",
+              "name": "Papa",
+              "states": "[[ANYTHING_PRESENT]]",
+              "events": "[[ANYTHING_PRESENT]]",
+              "acls": [],
+              "caseTypesOrder": 63
+            },
+            {
+              "id": "F145_DMatch",
+              "description": "F-145 Sierra",
+              "name": "Sierra",
+              "states": "[[ANYTHING_PRESENT]]",
+              "events": "[[ANYTHING_PRESENT]]",
+              "acls": [],
+              "caseTypesOrder": 63
+            },
+            {
+              "id": "F145_BMatch",
+              "description": "F-145 Tango",
+              "name": "Tango",
+              "states": "[[ANYTHING_PRESENT]]",
+              "events": "[[ANYTHING_PRESENT]]",
+              "acls": [],
+              "caseTypesOrder": 63
+            },
+            {
+              "id": "F145_AMatch",
+              "description": "F-145 Zulu",
+              "name": "Zulu",
               "states": "[[ANYTHING_PRESENT]]",
               "events": "[[ANYTHING_PRESENT]]",
               "acls": [],

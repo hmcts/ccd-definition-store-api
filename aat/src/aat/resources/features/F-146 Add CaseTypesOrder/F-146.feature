@@ -1,13 +1,13 @@
 @F-146
 Feature: F-146: Filter jurisdiction case types by CaseTypesOrder
 
-  # CCD-7772: the agreed behaviour filters by caseTypeOrder and sorts matches by ID.
+  # CCD-7772: the agreed behaviour filters by caseTypeOrder and sorts matches by name.
   # With no filter/caseTypeOrder the response should have no specified case-type order.
   Background:
     Given an appropriate test context as detailed in the test data source
 
   @S-146.1
-  Scenario: AC01: filter by CaseTypesOrder and sort matching case types by ID
+  Scenario: AC01: filter by CaseTypesOrder and sort matching case types by name
     Given a user with [an active profile in CCD]
     When a request is prepared with appropriate values
     And the request [contains a valid jurisdiction id]

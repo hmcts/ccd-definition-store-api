@@ -216,12 +216,12 @@ class CaseDefinitionControllerTest {
 
         @ParameterizedTest
         @ValueSource(booleans = {false, true})
-        void shouldFilterAndSortByIdOnlyWhenOrderIsPresent(boolean filterPresent) {
+        void shouldFilterAndSortByNameOnlyWhenOrderIsPresent(boolean filterPresent) {
             CaseTypeLite zulu = caseTypeLite("AId", "Zulu", 51);
             CaseTypeLite alpha = caseTypeLite("ZId", "alpha", 51);
             CaseTypeLite other = caseTypeLite("Other", "Beta", 7);
             Jurisdiction jurisdiction = new Jurisdiction();
-            jurisdiction.setCaseTypes(List.of(alpha, other, zulu));
+            jurisdiction.setCaseTypes(List.of(zulu, other, alpha));
             when(jurisdictionService.getAll()).thenReturn(List.of(jurisdiction));
 
             List<Jurisdiction> result = subject.findJurisdictions(Optional.empty(),
@@ -229,12 +229,30 @@ class CaseDefinitionControllerTest {
 
             assertThat(result).singleElement().satisfies(item -> {
                 if (filterPresent) {
-                    assertThat(item.getCaseTypes()).extracting(CaseTypeLite::getId).containsExactly("AId", "ZId");
+                    assertThat(item.getCaseTypes()).extracting(CaseTypeLite::getName)
+                        .containsExactly("alpha", "Zulu");
                 } else {
-                    assertThat(item.getCaseTypes()).extracting(CaseTypeLite::getId)
-                        .containsExactly("ZId", "Other", "AId");
+                    assertThat(item.getCaseTypes()).extracting(CaseTypeLite::getName)
+                        .containsExactly("Zulu", "Beta", "alpha");
                 }
             });
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"Alpha", "alpha"})
+        void shouldPreserveIncomingOrderForEqualNamesIgnoringCase(String secondName) {
+            CaseTypeLite zulu = caseTypeLite("ZuluId", "Zulu", 51);
+            CaseTypeLite first = caseTypeLite("ZEqualId", "Alpha", 51);
+            CaseTypeLite second = caseTypeLite("AEqualId", secondName, 51);
+            CaseTypeLite beta = caseTypeLite("BetaId", "Beta", 51);
+            Jurisdiction jurisdiction = new Jurisdiction();
+            jurisdiction.setCaseTypes(List.of(zulu, first, beta, second));
+            when(jurisdictionService.getAll()).thenReturn(List.of(jurisdiction));
+
+            List<Jurisdiction> result = subject.findJurisdictions(Optional.empty(), Optional.of(51));
+
+            assertThat(result).singleElement().satisfies(item ->
+                assertThat(item.getCaseTypes()).containsExactly(first, second, beta, zulu));
         }
 
         private CaseTypeLite caseTypeLite(String id, String name, Integer order) {
