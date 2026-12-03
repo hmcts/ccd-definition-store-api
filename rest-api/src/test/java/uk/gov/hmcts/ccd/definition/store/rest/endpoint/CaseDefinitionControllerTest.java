@@ -196,7 +196,7 @@ class CaseDefinitionControllerTest {
         @ValueSource(ints = {Integer.MIN_VALUE, -1, 0, 100, Integer.MAX_VALUE})
         void shouldRejectOutOfRangeOrderBeforeRetrievingJurisdictions(int order) {
             Optional<List<String>> jurisdictionIds = Optional.empty();
-            Optional<Integer> caseTypeOrder = Optional.of(order);
+            Optional<String> caseTypeOrder = Optional.of(Integer.toString(order));
 
             assertThatThrownBy(() -> subject.findJurisdictions(jurisdictionIds, caseTypeOrder))
                 .isInstanceOf(BadRequestException.class)
@@ -207,11 +207,11 @@ class CaseDefinitionControllerTest {
         @ParameterizedTest
         @ValueSource(ints = {1, 99})
         void shouldAcceptBoundaryOrderFilters(int order) {
-            when(jurisdictionService.getAll()).thenReturn(List.of());
+            when(jurisdictionService.getAllByCaseTypesOrder(order)).thenReturn(List.of());
 
-            assertThat(subject.findJurisdictions(Optional.empty(), Optional.of(order))).isEmpty();
+            assertThat(subject.findJurisdictions(Optional.empty(), Optional.of(Integer.toString(order)))).isEmpty();
 
-            verify(jurisdictionService).getAll();
+            verify(jurisdictionService).getAllByCaseTypesOrder(order);
         }
 
         @ParameterizedTest
@@ -221,11 +221,16 @@ class CaseDefinitionControllerTest {
             CaseTypeLite alpha = caseTypeLite("ZId", "alpha", 51);
             CaseTypeLite other = caseTypeLite("Other", "Beta", 7);
             Jurisdiction jurisdiction = new Jurisdiction();
-            jurisdiction.setCaseTypes(List.of(zulu, other, alpha));
-            when(jurisdictionService.getAll()).thenReturn(List.of(jurisdiction));
+            if (filterPresent) {
+                jurisdiction.setCaseTypes(List.of(zulu, alpha));
+                when(jurisdictionService.getAllByCaseTypesOrder(51)).thenReturn(List.of(jurisdiction));
+            } else {
+                jurisdiction.setCaseTypes(List.of(zulu, other, alpha));
+                when(jurisdictionService.getAll()).thenReturn(List.of(jurisdiction));
+            }
 
             List<Jurisdiction> result = subject.findJurisdictions(Optional.empty(),
-                filterPresent ? Optional.of(51) : Optional.empty());
+                filterPresent ? Optional.of("51") : Optional.empty());
 
             assertThat(result).singleElement().satisfies(item -> {
                 if (filterPresent) {
@@ -247,12 +252,24 @@ class CaseDefinitionControllerTest {
             CaseTypeLite beta = caseTypeLite("BetaId", "Beta", 51);
             Jurisdiction jurisdiction = new Jurisdiction();
             jurisdiction.setCaseTypes(List.of(zulu, first, beta, second));
-            when(jurisdictionService.getAll()).thenReturn(List.of(jurisdiction));
+            when(jurisdictionService.getAllByCaseTypesOrder(51)).thenReturn(List.of(jurisdiction));
 
-            List<Jurisdiction> result = subject.findJurisdictions(Optional.empty(), Optional.of(51));
+            List<Jurisdiction> result = subject.findJurisdictions(Optional.empty(), Optional.of("51"));
 
             assertThat(result).singleElement().satisfies(item ->
                 assertThat(item.getCaseTypes()).containsExactly(first, second, beta, zulu));
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"", " ", "invalid", "1.5", "2147483648"})
+        void shouldRejectInvalidOrderBeforeRetrievingJurisdictions(String order) {
+            Optional<List<String>> ids = Optional.empty();
+            Optional<String> requestedOrder = Optional.of(order);
+
+            assertThatThrownBy(() -> subject.findJurisdictions(ids, requestedOrder))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessage("caseTypeOrder must be between 1 and 99");
+            verifyNoInteractions(jurisdictionService);
         }
 
         private CaseTypeLite caseTypeLite(String id, String name, Integer order) {

@@ -80,3 +80,25 @@ Feature: F-146: Filter jurisdiction case types by CaseTypesOrder
     And the response [has the 400 Bad Request code]
     And the response [contains the caseTypeOrder range validation message]
     And the response has all other details as expected
+
+  @S-146.8
+  Scenario: reject an explicitly empty caseTypeOrder filter
+    Given a user with [an active profile in CCD]
+    When a request is prepared with appropriate values
+    And the request [contains an explicitly empty caseTypeOrder filter]
+    And it is submitted to call the [Get Jurisdiction Details] operation of [CCD Definition Store]
+    Then a negative response is received
+    And the response [has the 400 Bad Request code]
+    And the response [contains the caseTypeOrder range validation message]
+    And the response has all other details as expected
+
+  @S-146.9 @Smoke
+  Scenario: import the shared BEFTA Master artifact and filter matching case types by name
+    Given a user with [an active profile in CCD]
+    When a request is prepared with appropriate values
+    And the request [contains a valid jurisdiction id]
+    And the request [contains a caseTypeOrder filter]
+    And it is submitted to call the [Get Jurisdiction Details] operation of [CCD Definition Store]
+    Then the response [has the 200 OK code]
+    And the response [contains the expected case types and optional caseTypesOrder values]
+    And the response has all other details as expected

@@ -14,5 +14,9 @@ public interface JurisdictionService {
 
     List<Jurisdiction> getAll(List<String> references);
 
+    List<Jurisdiction> getAll(List<String> references, Integer caseTypesOrder);
+
+    List<Jurisdiction> getAllByCaseTypesOrder(Integer caseTypesOrder);
+
     void create(JurisdictionEntity jurisdiction);
 }

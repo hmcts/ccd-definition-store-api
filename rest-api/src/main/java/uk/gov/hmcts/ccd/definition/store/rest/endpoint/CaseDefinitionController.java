@@ -5,6 +5,8 @@ import io.swagger.annotations.ApiOperation;
 import io.swagger.annotations.ApiParam;
 import io.swagger.annotations.ApiResponse;
 import io.swagger.annotations.ApiResponses;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.media.Schema;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -137,23 +139,40 @@ public class CaseDefinitionController {
     })
     public List<Jurisdiction> findJurisdictions(
         @ApiParam(value = "list of jurisdiction references") @RequestParam("ids") Optional<List<String>> idsOptional,
-        @ApiParam(value = "Filter by CaseTypesOrder (1 to 99 inclusive) and sort matches by case type name")
-        @RequestParam("caseTypeOrder") Optional<Integer> caseTypeOrder) {
+        @Parameter(description = "Filter by CaseTypesOrder (1 to 99 inclusive) and sort matches by case type name",
+            schema = @Schema(type = "integer", format = "int32", minimum = "1", maximum = "99"))
+        @RequestParam("caseTypeOrder") Optional<String> requestedCaseTypeOrder) {
 
+        Optional<Integer> caseTypeOrder = requestedCaseTypeOrder.map(this::parseCaseTypeOrder);
         LOG.debug("received find jurisdictions request with ids: {} and caseTypeOrder: {}", idsOptional, caseTypeOrder);
-        if (caseTypeOrder.isPresent() && (caseTypeOrder.get() < 1 || caseTypeOrder.get() > 99)) {
-            throw new BadRequestException("caseTypeOrder must be between 1 and 99");
-        }
 
-        List<Jurisdiction> jurisdictions = idsOptional.map(jurisdictionService::getAll)
-            .orElseGet(jurisdictionService::getAll);
-        caseTypeOrder.ifPresent(order -> jurisdictions.forEach(jurisdiction -> jurisdiction.setCaseTypes(
-            jurisdiction.getCaseTypes().stream()
-                .filter(caseType -> order.equals(caseType.getCaseTypesOrder()))
+        List<Jurisdiction> jurisdictions;
+        if (caseTypeOrder.isPresent()) {
+            int order = caseTypeOrder.get();
+            jurisdictions = idsOptional.map(ids -> jurisdictionService.getAll(ids, order))
+                .orElseGet(() -> jurisdictionService.getAllByCaseTypesOrder(order));
+        } else {
+            jurisdictions = idsOptional.map(jurisdictionService::getAll).orElseGet(jurisdictionService::getAll);
+        }
+        if (caseTypeOrder.isPresent()) {
+            jurisdictions.forEach(jurisdiction -> jurisdiction.setCaseTypes(jurisdiction.getCaseTypes().stream()
                 .sorted(Comparator.comparing(CaseTypeLite::getName,
                     Comparator.nullsLast(String.CASE_INSENSITIVE_ORDER)))
-                .toList())));
+                .toList()));
+        }
         return jurisdictions;
+    }
+
+    private Integer parseCaseTypeOrder(String value) {
+        try {
+            int order = Integer.parseInt(value.trim());
+            if (order >= 1 && order <= 99) {
+                return order;
+            }
+        } catch (NumberFormatException exception) {
+            throw new BadRequestException("caseTypeOrder must be between 1 and 99");
+        }
+        throw new BadRequestException("caseTypeOrder must be between 1 and 99");
     }
 
     @GetMapping(value = "/data/case-type/{ctid}/version", produces = {"application/json"})

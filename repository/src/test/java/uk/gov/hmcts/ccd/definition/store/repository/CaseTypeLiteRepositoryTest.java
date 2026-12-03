@@ -95,6 +95,24 @@ class CaseTypeLiteRepositoryTest {
     }
 
     @Test
+    void shouldFilterAfterSelectingLatestVersion() {
+        caseTypeRepository.findAll().forEach(caseType -> {
+            boolean latest = "id".equals(caseType.getReference()) ? caseType.getVersion() == 3
+                : caseType.getVersion() == 2;
+            caseType.setCaseTypesOrder(latest ? 7 : 63);
+        });
+        entityManager.flush();
+        entityManager.clear();
+
+        assertThat(classUnderTest.findByJurisdictionIdAndCaseTypesOrder(testJurisdiction.getReference(), 63))
+            .isEmpty();
+        assertThat(classUnderTest.findByJurisdictionIdAndCaseTypesOrder(testJurisdiction.getReference(), 7))
+            .extracting(CaseTypeLiteEntity::getReference).containsExactlyInAnyOrder("id", "id2");
+        assertThat(classUnderTest.findByJurisdictionIdAndCaseTypesOrder(testJurisdiction.getReference(), 99))
+            .isEmpty();
+    }
+
+    @Test
     void shouldRetainCaseTypesOrderWhenConvertingToLiteEntity() {
         CaseTypeEntity caseType = caseTypeRepository.findCurrentVersionForReference("id").orElseThrow();
         caseType.setCaseTypesOrder(42);

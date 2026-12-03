@@ -14,6 +14,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
+import uk.gov.hmcts.ccd.definition.store.excel.endpoint.exception.MapperException;
 import uk.gov.hmcts.ccd.definition.store.excel.parser.model.DefinitionDataItem;
 import uk.gov.hmcts.ccd.definition.store.excel.parser.model.DefinitionSheet;
 import uk.gov.hmcts.ccd.definition.store.excel.validation.SpreadsheetValidator;
@@ -104,6 +105,18 @@ public class SpreadsheetParser {
                             DefinitionDataItem dataItem = new DefinitionDataItem(definitionSheet.getName());
                             validCellIterator.forEachRemaining(cell -> {
                                 final Object cellValue;
+                                if ("CaseType".equals(definitionSheet.getName())
+                                    && CASE_TYPES_ORDER.equalsColumnNameOrAlias(headings.get(cell.getColumnIndex()))
+                                    && (cell.getCellType() == CellType.FORMULA
+                                        || cell.getCellType() == CellType.ERROR)) {
+                                    int idColumn = headings.indexOf("ID");
+                                    String caseTypeId = idColumn < 0 ? "" : cellFormatter.formatCellValue(
+                                        row.getCell(idColumn));
+                                    throw new MapperException(String.format(
+                                        "Invalid %s cell in sheet 'CaseType', column 'CaseTypesOrder', row %d "
+                                            + "for case type '%s': expected a whole number from 1 to 99",
+                                        cell.getCellType(), row.getRowNum() + 1, caseTypeId));
+                                }
                                 switch (cell.getCellType()) {
                                     case BOOLEAN:
                                         cellValue = cell.getBooleanCellValue();

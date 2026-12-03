@@ -5,6 +5,7 @@ import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.EmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
@@ -207,11 +208,39 @@ class JurisdictionsEndpointIT extends BaseTest {
         assertThat(body).isEqualTo("caseTypeOrder must be between 1 and 99");
     }
 
+    @ParameterizedTest
+    @EmptySource
+    @ValueSource(strings = {" ", "\t"})
+    void shouldRejectExplicitlyBlankOrderFilter(String value) throws Exception {
+        mockMvc.perform(get("/api/data/jurisdictions").param("caseTypeOrder", value)
+            .header(AUTHORIZATION, "Bearer testUser"))
+            .andExpect(status().isBadRequest());
+    }
+
     @Test
     void shouldRejectNonNumericOrderFilter() throws Exception {
         mockMvc.perform(get("/api/data/jurisdictions").param("caseTypeOrder", "invalid")
             .header(AUTHORIZATION, "Bearer testUser"))
             .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void shouldDocumentCaseTypeOrderAsOptionalBoundedInteger() throws Exception {
+        String body = mockMvc.perform(get("/v3/api-docs"))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        JsonNode parameters = mapper.readTree(body).path("paths").path("/api/data/jurisdictions")
+            .path("get").path("parameters");
+
+        assertThat(parameters).filteredOn(item -> "caseTypeOrder".equals(item.path("name").asText()))
+            .singleElement().satisfies(parameter -> {
+                assertThat(parameter.path("in").asText()).isEqualTo("query");
+                assertThat(parameter.path("required").asBoolean()).isFalse();
+                JsonNode schema = parameter.path("schema");
+                assertThat(schema.path("type").asText()).isEqualTo("integer");
+                assertThat(schema.path("format").asText()).isEqualTo("int32");
+                assertThat(schema.path("minimum").intValue()).isEqualTo(1);
+                assertThat(schema.path("maximum").intValue()).isEqualTo(99);
+            });
     }
 
     private JsonNode requestJurisdictions(boolean filtered) throws Exception {

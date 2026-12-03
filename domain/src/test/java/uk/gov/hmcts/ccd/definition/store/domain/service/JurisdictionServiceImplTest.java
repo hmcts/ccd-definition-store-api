@@ -17,6 +17,8 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 
 @ExtendWith(MockitoExtension.class)
 class JurisdictionServiceImplTest {
@@ -93,6 +95,49 @@ class JurisdictionServiceImplTest {
     @ValueSource(booleans = {false, true})
     void shouldReturnEmptyCaseTypes(boolean filtered) {
         assertThat(getCaseTypes(filtered, List.of())).isEmpty();
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void shouldRetrieveOnlyMatchingEntitiesBeforeMapping(boolean filtered) {
+        JurisdictionEntity jurisdiction = new JurisdictionEntity();
+        jurisdiction.setReference("TEST");
+        when(caseTypeRepository.findByJurisdictionIdAndCaseTypesOrder("TEST", 63))
+            .thenReturn(List.of(caseType("Matching", 63)));
+        List<Jurisdiction> result;
+        if (filtered) {
+            when(repository.findAllLatestVersionByReference(List.of("test"))).thenReturn(List.of(jurisdiction));
+            result = service.getAll(List.of("TEST"), 63);
+        } else {
+            when(repository.findAllLatestVersion()).thenReturn(List.of(jurisdiction));
+            result = service.getAllByCaseTypesOrder(63);
+        }
+
+        assertThat(result).singleElement().satisfies(item ->
+            assertThat(item.getCaseTypes()).extracting(CaseTypeLite::getId).containsExactly("Matching"));
+        verify(caseTypeRepository, never()).findByJurisdictionId("TEST");
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void shouldKeepJurisdictionWhenNoCaseTypesMatch(boolean filtered) {
+        JurisdictionEntity jurisdiction = new JurisdictionEntity();
+        jurisdiction.setReference("TEST");
+        when(caseTypeRepository.findByJurisdictionIdAndCaseTypesOrder("TEST", 63)).thenReturn(List.of());
+        List<Jurisdiction> result;
+        if (filtered) {
+            when(repository.findAllLatestVersionByReference(List.of("test"))).thenReturn(List.of(jurisdiction));
+            result = service.getAll(List.of("TEST"), 63);
+        } else {
+            when(repository.findAllLatestVersion()).thenReturn(List.of(jurisdiction));
+            result = service.getAllByCaseTypesOrder(63);
+        }
+
+        assertThat(result).singleElement().satisfies(item -> {
+            assertThat(item.getId()).isEqualTo("TEST");
+            assertThat(item.getCaseTypes()).isEmpty();
+        });
+        verify(caseTypeRepository, never()).findByJurisdictionId("TEST");
     }
 
     private List<CaseTypeLite> getCaseTypes(boolean filtered, List<CaseTypeLiteEntity> caseTypes) {

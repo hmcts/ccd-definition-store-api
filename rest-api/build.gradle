@@ -15,6 +15,7 @@ ext {
 }
 
 dependencies {
+    implementation "io.swagger.core.v3:swagger-annotations-jakarta:${swaggerAnnotationsVersion}"
     implementation project(':domain')
     implementation project(':elastic-search-support')
     implementation project(':repository')

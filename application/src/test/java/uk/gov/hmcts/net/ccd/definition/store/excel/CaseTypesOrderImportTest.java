@@ -2,12 +2,15 @@ package uk.gov.hmcts.net.ccd.definition.store.excel;
 
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.CellStyle;
+import org.apache.poi.ss.usermodel.CellType;
+import org.apache.poi.ss.usermodel.FormulaError;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.io.ClassPathResource;
@@ -19,6 +22,9 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 import uk.gov.hmcts.ccd.definition.store.excel.endpoint.ImportController;
+import uk.gov.hmcts.ccd.definition.store.repository.AccessProfileRepository;
+import uk.gov.hmcts.ccd.definition.store.repository.SecurityClassification;
+import uk.gov.hmcts.ccd.definition.store.repository.entity.AccessProfileEntity;
 import uk.gov.hmcts.net.ccd.definition.store.BaseTest;
 
 import java.io.ByteArrayOutputStream;
@@ -33,6 +39,8 @@ import static com.github.tomakehurst.wiremock.client.WireMock.put;
 import static com.github.tomakehurst.wiremock.client.WireMock.stubFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.http.HttpHeaders.AUTHORIZATION;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 
@@ -46,6 +54,9 @@ class CaseTypesOrderImportTest extends BaseTest {
 
     @Autowired
     private PlatformTransactionManager transactionManager;
+
+    @Autowired
+    private AccessProfileRepository accessProfileRepository;
 
     private final List<UUID> importJobIds = new ArrayList<>();
 
@@ -104,6 +115,55 @@ class CaseTypesOrderImportTest extends BaseTest {
         assertInvalidOrderDoesNotCreateVersion(1.5);
     }
 
+    @ParameterizedTest
+    @EnumSource(value = CellType.class, names = {"FORMULA", "ERROR"})
+    void shouldRejectUnsupportedCellWithoutChangingPreviousVersion(CellType type) throws Exception {
+        assertSuccessfulImport(readWorkbook(SAMPLE));
+        List<Map<String, Object>> before = persistedCaseTypes();
+
+        MockHttpServletResponse response = importWorkbook(workbookWithOrder(type));
+
+        assertThat(response.getStatus()).as(response.getContentAsString()).isEqualTo(400);
+        assertThat(response.getContentAsString()).contains("CaseType", "CaseTypesOrder", "row 4", CASE_TYPE,
+            type.name());
+        assertThat(persistedCaseTypes()).isEqualTo(before);
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void shouldImportSharedArtifactAndFilterByConfiguredOrder(boolean filtered) throws Exception {
+        String resource = "/uk/gov/hmcts/ccd/test_definitions/excel/BEFTA_Master_Definition.xlsx";
+        assertThat(getClass().getResource(resource)).isNotNull();
+        assertThat(getClass().getResource(resource).toExternalForm()).contains("ccd-test-definitions");
+        assertThat(getClass().getResource(resource).getProtocol()).isEqualTo("jar");
+        String roles = "/uk/gov/hmcts/ccd/test_definitions/ccd-roles.json";
+        for (var role : mapper.readTree(readWorkbook(roles))) {
+            AccessProfileEntity profile = new AccessProfileEntity();
+            profile.setReference(role.get("role").asText());
+            profile.setName(role.get("role").asText());
+            profile.setSecurityClassification(SecurityClassification.valueOf(
+                role.get("security_classification").asText()));
+            accessProfileRepository.save(profile);
+        }
+        assertSuccessfulImport(readWorkbook(resource));
+        var request = get("/api/data/jurisdictions").param("caseTypeOrder", "63")
+            .header(AUTHORIZATION, "Bearer testUser");
+        if (filtered) {
+            request.param("ids", "BEFTA_MASTER");
+        }
+
+        var response = mockMvc.perform(request).andReturn().getResponse();
+
+        assertThat(response.getStatus()).as(response.getContentAsString()).isEqualTo(200);
+        var jurisdictions = mapper.readTree(response.getContentAsString());
+        var master = java.util.stream.StreamSupport.stream(jurisdictions.spliterator(), false)
+            .filter(item -> "BEFTA_MASTER".equals(item.get("id").asText())).findFirst().orElseThrow();
+        assertThat(master.get("case_types")).extracting(item ->
+            tuple(item.get("id").asText(), item.get("name").asText(), item.get("caseTypesOrder").intValue()))
+            .containsExactly(tuple("FT_MasterCaseType", "FT-All Field Data Types", 63),
+                tuple("FT_ComplexCollectionComplex", "FT-Complex in Coll in Complex", 63));
+    }
+
     private void assertInvalidOrderDoesNotCreateVersion(Object order) throws Exception {
         assertSuccessfulImport(readWorkbook(SAMPLE));
         List<Map<String, Object>> before = persistedCaseTypes();
@@ -158,6 +218,11 @@ class CaseTypesOrderImportTest extends BaseTest {
             Cell cell = row.getCell(9);
             if (value == null) {
                 row.removeCell(cell);
+            } else if (value == CellType.FORMULA) {
+                cell.setCellFormula("63");
+                workbook.getCreationHelper().createFormulaEvaluator().evaluateFormulaCell(cell);
+            } else if (value == CellType.ERROR) {
+                cell.setCellErrorValue(FormulaError.DIV0.getCode());
             } else if (value instanceof Number number) {
                 cell.setCellValue(number.doubleValue());
                 CellStyle style = workbook.createCellStyle();

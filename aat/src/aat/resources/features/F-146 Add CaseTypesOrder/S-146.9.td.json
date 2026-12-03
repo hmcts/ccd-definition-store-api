@@ -1,0 +1,61 @@
+{
+  "_guid_": "S-146.9",
+  "_extends_": "F-146_Test_Base_Data",
+  "title": "import the shared BEFTA Master artifact and filter matching case types by name",
+  "specs": [
+    "an active profile in CCD",
+    "contains a valid jurisdiction id",
+    "has the 200 OK code",
+    "contains the expected case types and optional caseTypesOrder values",
+    "contains a caseTypeOrder filter"
+  ],
+  "prerequisites": [
+    {
+      "importDefinition": "F-146_Import_Shared_BEFTA_MASTER"
+    }
+  ],
+  "request": {
+    "queryParams": {
+      "ids": "BEFTA_MASTER",
+      "caseTypeOrder": "63"
+    }
+  },
+  "expectedResponse": {
+    "body": {
+      "arrayInMap": [
+        {
+          "id": "BEFTA_MASTER",
+          "name": "BEFTA Master",
+          "description": "Content for the BEFTA Master Jurisdiction.",
+          "live_from": "2017-01-01T00:00:00.000+0000",
+          "live_until": null,
+          "case_types": [
+            {
+              "__operator__": "EQUIVALENT",
+              "__ordering__": "ORDERED",
+              "__elementId__": "id"
+            },
+            {
+              "id": "FT_MasterCaseType",
+              "name": "FT-All Field Data Types",
+              "description": "Test case containing all data types",
+              "states": "[[ANYTHING_PRESENT]]",
+              "events": "[[ANYTHING_PRESENT]]",
+              "acls": "[[ANYTHING_PRESENT]]",
+              "caseTypesOrder": 63
+            },
+            {
+              "id": "FT_ComplexCollectionComplex",
+              "name": "FT-Complex in Coll in Complex",
+              "description": "Test complex type containing a collection of complex types",
+              "states": "[[ANYTHING_PRESENT]]",
+              "events": "[[ANYTHING_PRESENT]]",
+              "acls": "[[ANYTHING_PRESENT]]",
+              "caseTypesOrder": 63
+            }
+          ]
+        }
+      ]
+    }
+  }
+}
