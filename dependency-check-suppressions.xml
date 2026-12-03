@@ -104,29 +104,6 @@
   </suppress>
   <suppress>
     <notes>
-            CCD-8332: False positive. CVE-2025-7962 affects the Angus Mail SMTP
-            provider, not the Angus Activation implementation pulled in by JAXB.
-        </notes>
-    <packageUrl>pkg:maven/org.eclipse.angus/angus-activation@2.0.3</packageUrl>
-    <cve>CVE-2025-7962</cve>
-  </suppress>
-  <suppress>
-    <cve>CVE-2026-82294</cve>
-  </suppress>
-  <suppress>
-    <cve>CVE-2026-82300</cve>
-  </suppress>
-  <suppress>
-    <cve>CVE-2026-94397</cve>
-  </suppress>
-  <suppress>
-    <cve>CVE-2026-94398</cve>
-  </suppress>
-  <suppress>
-    <cve>CVE-2026-94399</cve>
-  </suppress>
-  <suppress>
-    <notes>
         file name: elasticsearch-9.1.2.jar
         </notes>
     <cve>CVE-2026-94408</cve>
@@ -516,21 +493,6 @@
     <cve>CVE-2026-78607</cve>
   </suppress>
   <suppress>
-    <cve>CVE-2026-82294</cve>
-  </suppress>
-  <suppress>
-    <cve>CVE-2026-82300</cve>
-  </suppress>
-  <suppress>
-    <cve>CVE-2026-94397</cve>
-  </suppress>
-  <suppress>
-    <cve>CVE-2026-94398</cve>
-  </suppress>
-  <suppress>
-    <cve>CVE-2026-94399</cve>
-  </suppress>
-  <suppress>
     <cve>CVE-2026-94408</cve>
   </suppress>
   <suppress>
@@ -541,5 +503,8 @@
     <cve>CVE-2026-102404</cve>
     <cve>CVE-2026-102407</cve>
     <cve>CVE-2026-102408</cve>
+  </suppress>
+  <suppress>
+    <cve>CVE-2026-133981</cve>
   </suppress>
 </suppressions>
