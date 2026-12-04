@@ -89,6 +89,7 @@ dependencyManagement {
         mavenBom "org.springframework.cloud:spring-cloud-dependencies:${springCloudVersion}"
     }
     dependencies {
+        dependency 'org.eclipse.angus:angus-activation:2.1.0-M1'
         dependency 'org.apache.commons:commons-lang3:3.22.0'
         dependency "tools.jackson.core:jackson-core:${jackson3Version}"
         dependency "tools.jackson.core:jackson-databind:${jackson3Version}"
@@ -249,6 +250,7 @@ subprojects { subproject ->
             mavenBom "org.springframework.cloud:spring-cloud-dependencies:${springCloudVersion}"
         }
         dependencies {
+            dependency 'org.eclipse.angus:angus-activation:2.1.0-M1'
             dependency 'org.apache.commons:commons-lang3:3.22.0'
             dependency "tools.jackson.core:jackson-core:${jackson3Version}"
             dependency "tools.jackson.core:jackson-databind:${jackson3Version}"
