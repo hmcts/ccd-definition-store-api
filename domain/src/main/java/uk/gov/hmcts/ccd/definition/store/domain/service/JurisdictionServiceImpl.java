@@ -46,16 +46,18 @@ public class JurisdictionServiceImpl implements JurisdictionService {
     @Transactional
     @Override
     public List<Jurisdiction> getAll() {
-        List<JurisdictionEntity> jurisdictionEntities = repository.findAllLatestVersion();
-        return jurisdictionEntities.stream()
-            .map(entityToResponseDTOMapper::map)
-            .map(this::attachCaseTypes)
-            .collect(toList());
+        return getAllByCaseTypesOrder(null);
     }
 
     @Transactional
     @Override
     public List<Jurisdiction> getAll(List<String> references) {
+        return getAll(references, null);
+    }
+
+    @Transactional
+    @Override
+    public List<Jurisdiction> getAll(List<String> references, Integer caseTypesOrder) {
         LOG.debug("retrieving jurisdictions {}", references);
         List<JurisdictionEntity> jurisdictionEntities = repository.findAllLatestVersionByReference(
             references.stream()
@@ -65,7 +67,17 @@ public class JurisdictionServiceImpl implements JurisdictionService {
         LOG.debug("retrieved jurisdictions {}", jurisdictionEntities);
         return jurisdictionEntities.stream()
             .map(entityToResponseDTOMapper::map)
-            .map(this::attachCaseTypes)
+            .map(jurisdiction -> attachCaseTypes(jurisdiction, caseTypesOrder))
+            .collect(toList());
+    }
+
+    @Transactional
+    @Override
+    public List<Jurisdiction> getAllByCaseTypesOrder(Integer caseTypesOrder) {
+        List<JurisdictionEntity> jurisdictionEntities = repository.findAllLatestVersion();
+        return jurisdictionEntities.stream()
+            .map(entityToResponseDTOMapper::map)
+            .map(jurisdiction -> attachCaseTypes(jurisdiction, caseTypesOrder))
             .collect(toList());
     }
 
@@ -74,10 +86,13 @@ public class JurisdictionServiceImpl implements JurisdictionService {
         versionedRepository.save(jurisdiction);
     }
 
-    private Jurisdiction attachCaseTypes(Jurisdiction jurisdiction) {
-        List<CaseTypeLiteEntity> caseTypeLiteEntities =
-            caseTypeLiteRepository.findByJurisdictionId(jurisdiction.getId());
-        jurisdiction.setCaseTypes(caseTypeLiteEntities.stream().map(entityToResponseDTOMapper::map).collect(toList()));
+    private Jurisdiction attachCaseTypes(Jurisdiction jurisdiction, Integer caseTypesOrder) {
+        List<CaseTypeLiteEntity> caseTypeLiteEntities = caseTypesOrder == null
+            ? caseTypeLiteRepository.findByJurisdictionId(jurisdiction.getId())
+            : caseTypeLiteRepository.findByJurisdictionIdAndCaseTypesOrder(jurisdiction.getId(), caseTypesOrder);
+        jurisdiction.setCaseTypes(caseTypeLiteEntities.stream()
+            .map(entityToResponseDTOMapper::map)
+            .toList());
         return jurisdiction;
     }
 }

@@ -13,6 +13,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
+import uk.gov.hmcts.ccd.definition.store.excel.endpoint.exception.MapperException;
 import uk.gov.hmcts.ccd.definition.store.excel.parser.model.DefinitionDataItem;
 import uk.gov.hmcts.ccd.definition.store.excel.parser.model.DefinitionSheet;
 import uk.gov.hmcts.ccd.definition.store.excel.validation.SpreadsheetValidator;
@@ -24,8 +25,11 @@ import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.IntStream;
 
+import static uk.gov.hmcts.ccd.definition.store.excel.util.mapper.ColumnName.CASE_TYPES_ORDER;
 import static uk.gov.hmcts.ccd.definition.store.excel.util.mapper.ColumnName.DEFAULT_HIDDEN;
+import static uk.gov.hmcts.ccd.definition.store.excel.util.mapper.ColumnName.ID;
 
 @Component
 public class SpreadsheetParser {
@@ -33,7 +37,7 @@ public class SpreadsheetParser {
     private static final Logger logger = LoggerFactory.getLogger(SpreadsheetParser.class);
 
     private final SpreadsheetValidator spreadsheetValidator;
-    private DataFormatter cellFormatter;
+    private final DataFormatter cellFormatter;
     private List<String> importWarnings;
 
     @Autowired
@@ -42,14 +46,13 @@ public class SpreadsheetParser {
         this.cellFormatter = new DataFormatter();
     }
 
-
     public Map<String, DefinitionSheet> parse(InputStream inputStream) throws IOException {
         final Map<String, DefinitionSheet> definitionSheets = new HashMap<>();
         importWarnings = new ArrayList<>();
 
-        try (InputStream is = inputStream) {
+        try (InputStream iStream = inputStream) {
             // Java's try-with-resource requires a named local variable, even though unused.
-            Workbook workbook = new XSSFWorkbook(inputStream);
+            Workbook workbook = new XSSFWorkbook(iStream);
             workbook.sheetIterator().forEachRemaining(sheet -> {
                 DefinitionSheet definitionSheet = new DefinitionSheet();
 
@@ -63,9 +66,7 @@ public class SpreadsheetParser {
                     boolean validRow = false;
                     while (!validRow && cellIterator.hasNext()) {
                         Cell cell = cellIterator.next();
-                        if (cell != null
-                            && cell.getCellType() != CellType.BLANK
-                            && !((XSSFCell) cell).getRawValue().isEmpty()) {
+                        if (hasValue(cell)) {
                             validRow = true;
                         }
                     }
@@ -103,13 +104,32 @@ public class SpreadsheetParser {
                             DefinitionDataItem dataItem = new DefinitionDataItem(definitionSheet.getName());
                             validCellIterator.forEachRemaining(cell -> {
                                 final Object cellValue;
+                                if ("CaseType".equals(definitionSheet.getName())
+                                    && CASE_TYPES_ORDER.equalsColumnNameOrAlias(headings.get(cell.getColumnIndex()))
+                                    && (cell.getCellType() == CellType.FORMULA
+                                        || cell.getCellType() == CellType.ERROR)) {
+                                    int idColumn = IntStream.range(0, headings.size())
+                                        .filter(index -> ID.equalsColumnNameOrAlias(headings.get(index)))
+                                        .findFirst().orElse(-1);
+                                    String caseTypeId = idColumn < 0 ? "" : cellFormatter.formatCellValue(
+                                        row.getCell(idColumn));
+                                    throw new MapperException(String.format(
+                                        "Invalid %s cell in sheet 'CaseType', column 'CaseTypesOrder', row %d "
+                                            + "for case type '%s': expected a whole number from 1 to 99",
+                                        cell.getCellType(), row.getRowNum() + 1, caseTypeId));
+                                }
                                 switch (cell.getCellType()) {
                                     case BOOLEAN:
                                         cellValue = cell.getBooleanCellValue();
                                         break;
                                     case NUMERIC:
-                                        cellValue = DateUtil.isCellDateFormatted(cell)
-                                            ? cell.getDateCellValue() : formatNumberAsString(cell);
+                                        if (CASE_TYPES_ORDER.equalsColumnNameOrAlias(
+                                            headings.get(cell.getColumnIndex()))) {
+                                            cellValue = ((XSSFCell) cell).getRawValue();
+                                        } else {
+                                            cellValue = DateUtil.isCellDateFormatted(cell)
+                                                ? cell.getDateCellValue() : formatNumberAsString(cell);
+                                        }
                                         break;
                                     case STRING:
                                         cellValue = cell.getStringCellValue();
@@ -141,6 +161,17 @@ public class SpreadsheetParser {
 
     public List<String> getImportWarnings() {
         return importWarnings;
+    }
+
+    private boolean hasValue(Cell cell) {
+        if (cell == null || cell.getCellType() == CellType.BLANK) {
+            return false;
+        }
+        if (cell.getCellType() == CellType.FORMULA || cell.getCellType() == CellType.ERROR) {
+            return true;
+        }
+        String rawValue = ((XSSFCell) cell).getRawValue();
+        return rawValue != null && !rawValue.isEmpty();
     }
 
     private String formatNumberAsString(Cell cell) {
