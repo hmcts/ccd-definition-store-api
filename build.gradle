@@ -30,7 +30,7 @@ dependencyCheck {
 apply from: "$rootDir/gradle/suppress.gradle"
 
 ext {
-    set('elasticsearch.version', '9.1.10')
+    set('elasticsearch.version', '9.4.8')
     set('spring-framework.version', '6.2.19')
     set('spring-security.version', '6.5.11')
     set('springCloudVersion', '2025.0.1')
@@ -89,6 +89,7 @@ dependencyManagement {
         mavenBom "org.springframework.cloud:spring-cloud-dependencies:${springCloudVersion}"
     }
     dependencies {
+        dependency 'org.eclipse.angus:angus-activation:2.1.0-M1'
         dependency 'org.apache.commons:commons-lang3:3.22.0'
         dependency "tools.jackson.core:jackson-core:${jackson3Version}"
         dependency "tools.jackson.core:jackson-databind:${jackson3Version}"
@@ -249,6 +250,7 @@ subprojects { subproject ->
             mavenBom "org.springframework.cloud:spring-cloud-dependencies:${springCloudVersion}"
         }
         dependencies {
+            dependency 'org.eclipse.angus:angus-activation:2.1.0-M1'
             dependency 'org.apache.commons:commons-lang3:3.22.0'
             dependency "tools.jackson.core:jackson-core:${jackson3Version}"
             dependency "tools.jackson.core:jackson-databind:${jackson3Version}"
