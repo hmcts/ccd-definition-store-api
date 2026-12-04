@@ -11,6 +11,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.io.ClassPathResource;
@@ -110,9 +111,45 @@ class CaseTypesOrderImportTest extends BaseTest {
         assertInvalidOrderDoesNotCreateVersion(order);
     }
 
-    @Test
-    void shouldRejectNumericFractionEvenWhenCellFormatRoundsToWholeNumber() throws Exception {
-        assertInvalidOrderDoesNotCreateVersion(1.5);
+    @ParameterizedTest
+    @ValueSource(doubles = {1.5, 1.0000000000000002, 98.99999999999999, 99.00000000000001})
+    void shouldRejectNumericFractionEvenWhenCellFormatRoundsToWholeNumber(double order) throws Exception {
+        assertInvalidOrderDoesNotCreateVersion(order);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"1.00000000000000001", "98.99999999999999999", "99.00000000000000001"})
+    void shouldRejectStoredFractionsWithoutLosingPrecision(String order) throws Exception {
+        assertSuccessfulImport(readWorkbook(SAMPLE));
+        final List<Map<String, Object>> before = persistedCaseTypes();
+        byte[] bytes;
+        try (InputStream input = new ClassPathResource(SAMPLE, getClass()).getInputStream();
+             XSSFWorkbook workbook = new XSSFWorkbook(input);
+             ByteArrayOutputStream output = new ByteArrayOutputStream()) {
+            workbook.getSheet("CaseType").getRow(3).getCell(9).getCTCell().setV(order);
+            workbook.write(output);
+            bytes = output.toByteArray();
+        }
+
+        MockHttpServletResponse response = importWorkbook(bytes);
+
+        assertThat(response.getStatus()).as(response.getContentAsString()).isEqualTo(400);
+        assertThat(response.getContentAsString()).contains("CaseTypesOrder", CASE_TYPE, order);
+        assertThat(persistedCaseTypes()).isEqualTo(before);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"FORMULA,ID", "FORMULA,id", "ERROR,ID", "ERROR,id"})
+    void shouldRejectInvalidFirstCellAndIdentifyCaseType(CellType type, String idHeading) throws Exception {
+        assertSuccessfulImport(readWorkbook(SAMPLE));
+        List<Map<String, Object>> before = persistedCaseTypes();
+
+        MockHttpServletResponse response = importWorkbook(workbookWithInvalidFirstOrderCell(type, idHeading));
+
+        assertThat(response.getStatus()).as(response.getContentAsString()).isEqualTo(400);
+        assertThat(response.getContentAsString()).contains("CaseType", "CaseTypesOrder", "row 4", CASE_TYPE,
+            type.name());
+        assertThat(persistedCaseTypes()).isEqualTo(before);
     }
 
     @ParameterizedTest
@@ -133,9 +170,10 @@ class CaseTypesOrderImportTest extends BaseTest {
     @ValueSource(booleans = {false, true})
     void shouldImportSharedArtifactAndFilterByConfiguredOrder(boolean filtered) throws Exception {
         String resource = "/uk/gov/hmcts/ccd/test_definitions/excel/BEFTA_Master_Definition.xlsx";
-        assertThat(getClass().getResource(resource)).isNotNull();
-        assertThat(getClass().getResource(resource).toExternalForm()).contains("ccd-test-definitions");
-        assertThat(getClass().getResource(resource).getProtocol()).isEqualTo("jar");
+        var resourceUrl = getClass().getResource(resource);
+        assertThat(resourceUrl).isNotNull();
+        assertThat(resourceUrl.toExternalForm()).contains("ccd-test-definitions");
+        assertThat(resourceUrl.getProtocol()).isEqualTo("jar");
         String roles = "/uk/gov/hmcts/ccd/test_definitions/ccd-roles.json";
         for (var role : mapper.readTree(readWorkbook(roles))) {
             AccessProfileEntity profile = new AccessProfileEntity();
@@ -162,6 +200,34 @@ class CaseTypesOrderImportTest extends BaseTest {
             tuple(item.get("id").asText(), item.get("name").asText(), item.get("caseTypesOrder").intValue()))
             .containsExactly(tuple("FT_MasterCaseType", "FT-All Field Data Types", 63),
                 tuple("FT_ComplexCollectionComplex", "FT-Complex in Coll in Complex", 63));
+    }
+
+    @Test
+    void shouldImportGeneratedWorkbookWithMissingOrderAndReorderedKeys() throws Exception {
+        byte[] bytes;
+        try (InputStream input = new ClassPathResource(SAMPLE, getClass()).getInputStream();
+             XSSFWorkbook workbook = new XSSFWorkbook(input);
+             ByteArrayOutputStream output = new ByteArrayOutputStream()) {
+            var rows = new uk.gov.hmcts.befta.dse.ccd.definition.converter.SheetReader()
+                .transformToJson(workbook.getSheet("CaseType"));
+            assertThat(rows).hasSize(2);
+            ((com.fasterxml.jackson.databind.node.ObjectNode) rows.get(0)).remove("CaseTypesOrder");
+            var second = mapper.createObjectNode();
+            second.set("Name", rows.get(1).get("Name"));
+            second.setAll((com.fasterxml.jackson.databind.node.ObjectNode) rows.get(1));
+            second.put("CaseTypesOrder", 63);
+            rows.set(1, second);
+            workbook.removeSheetAt(workbook.getSheetIndex("CaseType"));
+            new uk.gov.hmcts.befta.dse.ccd.definition.converter.SheetWriter()
+                .addSheetToXlxs(workbook, "CaseType", rows);
+            workbook.write(output);
+            bytes = output.toByteArray();
+        }
+
+        assertSuccessfulImport(bytes);
+
+        assertThat(persistedOrder(CASE_TYPE)).isNull();
+        assertThat(persistedOrder(SECOND_CASE_TYPE)).isEqualTo(63);
     }
 
     private void assertInvalidOrderDoesNotCreateVersion(Object order) throws Exception {
@@ -207,6 +273,37 @@ class CaseTypesOrderImportTest extends BaseTest {
     private byte[] readWorkbook(String resource) throws Exception {
         try (InputStream input = new ClassPathResource(resource, getClass()).getInputStream()) {
             return input.readAllBytes();
+        }
+    }
+
+    private byte[] workbookWithInvalidFirstOrderCell(CellType type, String idHeading) throws Exception {
+        try (InputStream input = new ClassPathResource(SAMPLE, getClass()).getInputStream();
+             XSSFWorkbook workbook = new XSSFWorkbook(input);
+             ByteArrayOutputStream output = new ByteArrayOutputStream()) {
+            var sheet = workbook.getSheet("CaseType");
+            sheet.getRow(2).getCell(0).setCellValue("CaseTypesOrder");
+            sheet.getRow(2).getCell(2).setCellValue(idHeading);
+            sheet.getRow(2).getCell(9).setCellValue("LiveFrom");
+            for (int i = 3; i <= sheet.getLastRowNum(); i++) {
+                var row = sheet.getRow(i);
+                if (row != null && row.getCell(0) != null && row.getCell(0).getCellType() == CellType.NUMERIC) {
+                    double date = row.getCell(0).getNumericCellValue();
+                    CellStyle dateStyle = row.getCell(0).getCellStyle();
+                    var dateCell = row.getCell(9, Row.MissingCellPolicy.CREATE_NULL_AS_BLANK);
+                    dateCell.setCellValue(date);
+                    dateCell.setCellStyle(dateStyle);
+                    row.getCell(0).setBlank();
+                }
+            }
+            var cell = sheet.getRow(3).getCell(0);
+            if (type == CellType.FORMULA) {
+                cell.setCellFormula("63");
+                assertThat(cell.getRawValue()).as("Formula must have no cached result").isNull();
+            } else {
+                cell.setCellErrorValue(FormulaError.DIV0.getCode());
+            }
+            workbook.write(output);
+            return output.toByteArray();
         }
     }
 

@@ -7,7 +7,6 @@ import org.apache.poi.ss.usermodel.DataFormatter;
 import org.apache.poi.ss.usermodel.DateUtil;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Workbook;
-import org.apache.poi.ss.util.NumberToTextConverter;
 import org.apache.poi.xssf.usermodel.XSSFCell;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.slf4j.Logger;
@@ -26,9 +25,11 @@ import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.IntStream;
 
 import static uk.gov.hmcts.ccd.definition.store.excel.util.mapper.ColumnName.CASE_TYPES_ORDER;
 import static uk.gov.hmcts.ccd.definition.store.excel.util.mapper.ColumnName.DEFAULT_HIDDEN;
+import static uk.gov.hmcts.ccd.definition.store.excel.util.mapper.ColumnName.ID;
 
 @Component
 public class SpreadsheetParser {
@@ -49,9 +50,9 @@ public class SpreadsheetParser {
         final Map<String, DefinitionSheet> definitionSheets = new HashMap<>();
         importWarnings = new ArrayList<>();
 
-        try (InputStream is = inputStream) {
+        try (InputStream iStream = inputStream) {
             // Java's try-with-resource requires a named local variable, even though unused.
-            Workbook workbook = new XSSFWorkbook(inputStream);
+            Workbook workbook = new XSSFWorkbook(iStream);
             workbook.sheetIterator().forEachRemaining(sheet -> {
                 DefinitionSheet definitionSheet = new DefinitionSheet();
 
@@ -65,9 +66,7 @@ public class SpreadsheetParser {
                     boolean validRow = false;
                     while (!validRow && cellIterator.hasNext()) {
                         Cell cell = cellIterator.next();
-                        if (cell != null
-                            && cell.getCellType() != CellType.BLANK
-                            && !((XSSFCell) cell).getRawValue().isEmpty()) {
+                        if (hasValue(cell)) {
                             validRow = true;
                         }
                     }
@@ -109,7 +108,9 @@ public class SpreadsheetParser {
                                     && CASE_TYPES_ORDER.equalsColumnNameOrAlias(headings.get(cell.getColumnIndex()))
                                     && (cell.getCellType() == CellType.FORMULA
                                         || cell.getCellType() == CellType.ERROR)) {
-                                    int idColumn = headings.indexOf("ID");
+                                    int idColumn = IntStream.range(0, headings.size())
+                                        .filter(index -> ID.equalsColumnNameOrAlias(headings.get(index)))
+                                        .findFirst().orElse(-1);
                                     String caseTypeId = idColumn < 0 ? "" : cellFormatter.formatCellValue(
                                         row.getCell(idColumn));
                                     throw new MapperException(String.format(
@@ -124,7 +125,7 @@ public class SpreadsheetParser {
                                     case NUMERIC:
                                         if (CASE_TYPES_ORDER.equalsColumnNameOrAlias(
                                             headings.get(cell.getColumnIndex()))) {
-                                            cellValue = NumberToTextConverter.toText(cell.getNumericCellValue());
+                                            cellValue = ((XSSFCell) cell).getRawValue();
                                         } else {
                                             cellValue = DateUtil.isCellDateFormatted(cell)
                                                 ? cell.getDateCellValue() : formatNumberAsString(cell);
@@ -160,6 +161,17 @@ public class SpreadsheetParser {
 
     public List<String> getImportWarnings() {
         return importWarnings;
+    }
+
+    private boolean hasValue(Cell cell) {
+        if (cell == null || cell.getCellType() == CellType.BLANK) {
+            return false;
+        }
+        if (cell.getCellType() == CellType.FORMULA || cell.getCellType() == CellType.ERROR) {
+            return true;
+        }
+        String rawValue = ((XSSFCell) cell).getRawValue();
+        return rawValue != null && !rawValue.isEmpty();
     }
 
     private String formatNumberAsString(Cell cell) {
