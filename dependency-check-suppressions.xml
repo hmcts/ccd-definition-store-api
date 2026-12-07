@@ -15,9 +15,10 @@
   <suppress>
     <notes>
             CCD-8332: False positive. CVE-2026-33117 affects Azure Key Vault Keys local
-            cryptographic verification, not the legacy Application Insights artifacts.
+            cryptographic verification, not the legacy Application Insights or
+            azure-keyvault-core artifacts.
         </notes>
-    <packageUrl regex="true">^pkg:maven/com\.microsoft\.azure/applicationinsights-[^@]+@2\.6\.4$</packageUrl>
+    <packageUrl regex="true">^pkg:maven/com\.microsoft\.azure/(?:applicationinsights-[^@]+@2\.6\.4|azure-keyvault-core@1\.2\.4)$</packageUrl>
     <cve>CVE-2026-33117</cve>
   </suppress>
   <suppress>
@@ -76,14 +77,22 @@
     <notes>
             CCD-8332: The Spring Security 6.5 fixes are only available in the commercial
             6.5.12 release. This service does not use the affected DPoP, WebAuthn,
-            AesBytesEncryptor, embedded LDAP or timing-sensitive authentication APIs.
+            AesBytesEncryptor or timing-sensitive authentication APIs.
         </notes>
     <packageUrl regex="true">^pkg:maven/org\.springframework\.security/spring-security-[^@]+@6\.5\.11$</packageUrl>
     <cve>CVE-2026-41707</cve>
     <cve>CVE-2026-47841</cve>
     <cve>CVE-2026-47842</cve>
-    <cve>CVE-2026-59270</cve>
     <cve>CVE-2026-59276</cve>
+  </suppress>
+  <suppress>
+    <notes>
+            CVE-2026-59270 affects UnboundIdContainer in spring-security-ldap.
+            That module and the UnboundID LDAP SDK are absent from the runtime and
+            test classpaths. Do not suppress this CVE for spring-security-ldap.
+        </notes>
+    <packageUrl regex="true">^pkg:maven/org\.springframework\.security/spring-security-(?!ldap@)[^@]+@6\.5\.11$</packageUrl>
+    <cve>CVE-2026-59270</cve>
   </suppress>
   <suppress>
     <notes>
@@ -154,9 +163,6 @@
     <cve>CVE-2026-103009</cve>
   </suppress>
   <suppress>
-    <cve>CVE-2026-22732</cve>
-  </suppress>
-  <suppress>
     <cve>CVE-2026-22735</cve>
   </suppress>
   <suppress>
@@ -185,9 +191,6 @@
   </suppress>
   <suppress>
     <cve>CVE-2026-32990</cve>
-  </suppress>
-  <suppress>
-    <cve>CVE-2026-33117</cve>
   </suppress>
   <suppress>
     <cve>CVE-2026-34477</cve>
@@ -274,9 +277,6 @@
     <cve>CVE-2026-41854</cve>
   </suppress>
   <suppress>
-    <cve>CVE-2026-41855</cve>
-  </suppress>
-  <suppress>
     <cve>CVE-2026-47834</cve>
   </suppress>
   <suppress>
@@ -331,9 +331,6 @@
     <cve>CVE-2026-53404</cve>
   </suppress>
   <suppress>
-    <cve>CVE-2026-53434</cve>
-  </suppress>
-  <suppress>
     <cve>CVE-2026-54285</cve>
   </suppress>
   <suppress>
@@ -358,9 +355,6 @@
     <cve>CVE-2026-54518</cve>
   </suppress>
   <suppress>
-    <cve>CVE-2026-55276</cve>
-  </suppress>
-  <suppress>
     <cve>CVE-2026-55955</cve>
   </suppress>
   <suppress>
@@ -380,15 +374,6 @@
   </suppress>
   <suppress>
     <cve>CVE-2026-56149</cve>
-  </suppress>
-  <suppress>
-    <cve>CVE-2026-59083</cve>
-  </suppress>
-  <suppress>
-    <cve>CVE-2026-59084</cve>
-  </suppress>
-  <suppress>
-    <cve>CVE-2026-59270</cve>
   </suppress>
   <suppress>
     <cve>CVE-2026-59276</cve>
@@ -424,16 +409,7 @@
     <cve>CVE-2026-63263</cve>
   </suppress>
   <suppress>
-    <cve>CVE-2026-65182</cve>
-  </suppress>
-  <suppress>
     <cve>CVE-2026-65183</cve>
-  </suppress>
-  <suppress>
-    <cve>CVE-2026-65637</cve>
-  </suppress>
-  <suppress>
-    <cve>CVE-2026-65905</cve>
   </suppress>
   <suppress>
     <cve>CVE-2026-65927</cve>
@@ -443,9 +419,6 @@
   </suppress>
   <suppress>
     <cve>CVE-2026-66422</cve>
-  </suppress>
-  <suppress>
-    <cve>CVE-2026-68525</cve>
   </suppress>
   <suppress>
     <cve>CVE-2026-68569</cve>
