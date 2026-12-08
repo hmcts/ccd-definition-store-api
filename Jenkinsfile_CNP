@@ -73,6 +73,7 @@ env.DEFAULT_COLLECTION_ASSERTION_MODE="UNORDERED"
 // Prevent Docker hub rate limit errors by ensuring that testcontainers uses images from hmctsprod ACR
 env.TESTCONTAINERS_HUB_IMAGE_NAME_PREFIX = "hmctsprod.azurecr.io/imported/"
 env.VERIFY_OIDC_ISSUER = "true"
+env.GROUP_ACCESS_ENABLED=true // Enable group access for functional tests
 
 withPipeline(type, product, app) {
     enableCveDashboardIngestion()

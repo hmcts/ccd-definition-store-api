@@ -52,7 +52,8 @@ The following environment variables are optional:
 |------|--------------------|-------------|
 | OIDC_ALLOWED_ISSUERS                       | -                | Optional comma-separated additional exact issuer claims. Leave unset unless this service receives both public IDAM and ForgeRock-issued tokens. When unset or not injected into the runtime environment, validation falls back to `OIDC_ISSUER` only. |
 | ENABLE_CASE_GROUP_ACCESS                     | true/false         | Enable case group access filtering.                                                                                                                                                 |
-| GROUP_ACCESS_ENABLED                         | true/false/not set | Enable group access Testing (Funtional Tests).                                                                                                                                       |
+| GROUP_ACCESS_ENABLED                         | true/false/not set | Enable group access Functional Tests. When not `true`, `@groupaccess` scenarios are excluded from FT selection. |
+| DEFINITION_STORE_TX_TIMEOUT_DEFAULT          | 30                 | Default Spring transaction timeout in seconds. Increase for slow remote-database imports during local AAT debugging. |
 
 ### Building
 
@@ -142,6 +143,11 @@ Will run all the FT's:
 ```bash
 ./gradlew functional
 ```
+
+For remote AAT runs, `runRemoteAat` uses `./.aat-remote-env` if it already exists, otherwise `./target/.aat-remote-env`.
+If neither file exists, the task tries to recreate `./.aat-remote-env` from Key Vault.
+You can force a refresh with `./gradlew -PrefreshRemoteEnv=true runRemoteAat` or `./gradlew -DrefreshRemoteEnv=true runRemoteAat`.
+If refresh fails and a local file already exists, the existing file is kept.
 
 #####  Some Functional Tests
 Will run both F-105 and F-110:
