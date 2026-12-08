@@ -66,7 +66,7 @@ public class SpreadsheetParser {
                     boolean validRow = false;
                     while (!validRow && cellIterator.hasNext()) {
                         Cell cell = cellIterator.next();
-                        if (hasValue(cell)) {
+                        if (hasValue(cell, definitionSheet.getName(), headings)) {
                             validRow = true;
                         }
                     }
@@ -163,14 +163,20 @@ public class SpreadsheetParser {
         return importWarnings;
     }
 
-    private boolean hasValue(Cell cell) {
+    private boolean hasValue(Cell cell, String sheetName, List<String> headings) {
         if (cell == null || cell.getCellType() == CellType.BLANK) {
             return false;
         }
-        if (cell.getCellType() == CellType.FORMULA || cell.getCellType() == CellType.ERROR) {
+        if (cell.getRowIndex() > 2 && "CaseType".equals(sheetName)
+            && cell.getColumnIndex() < headings.size()
+            && CASE_TYPES_ORDER.equalsColumnNameOrAlias(headings.get(cell.getColumnIndex()))
+            && (cell.getCellType() == CellType.FORMULA || cell.getCellType() == CellType.ERROR)) {
             return true;
         }
         String rawValue = ((XSSFCell) cell).getRawValue();
+        if (rawValue == null && cell.getCellType() == CellType.STRING) {
+            return !cell.getStringCellValue().isEmpty();
+        }
         return rawValue != null && !rawValue.isEmpty();
     }
 
