@@ -1,5 +1,6 @@
 package uk.gov.hmcts.net.ccd.definition.store.excel;
 
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.CellStyle;
 import org.apache.poi.ss.usermodel.CellType;
@@ -211,8 +212,8 @@ class CaseTypesOrderImportTest extends BaseTest {
             var rows = new uk.gov.hmcts.befta.dse.ccd.definition.converter.SheetReader()
                 .transformToJson(workbook.getSheet("CaseType"));
             assertThat(rows).hasSize(2);
-            ((com.fasterxml.jackson.databind.node.ObjectNode) rows.get(0)).put("CaseTypesOrder", "");
-            ((com.fasterxml.jackson.databind.node.ObjectNode) rows.get(1)).put("CaseTypesOrder", 63);
+            ((ObjectNode) rows.get(0)).put("CaseTypesOrder", "");
+            ((ObjectNode) rows.get(1)).put("CaseTypesOrder", 63);
             workbook.removeSheetAt(workbook.getSheetIndex("CaseType"));
             new uk.gov.hmcts.befta.dse.ccd.definition.converter.SheetWriter()
                 .addSheetToXlxs(workbook, "CaseType", rows);
