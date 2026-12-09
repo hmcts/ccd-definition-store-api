@@ -203,7 +203,7 @@ class CaseTypesOrderImportTest extends BaseTest {
     }
 
     @Test
-    void shouldImportGeneratedWorkbookWithMissingOrderAndReorderedKeys() throws Exception {
+    void shouldImportWorkbookGeneratedByReleasedBeftaWithBlankAndPopulatedOrders() throws Exception {
         byte[] bytes;
         try (InputStream input = new ClassPathResource(SAMPLE, getClass()).getInputStream();
              XSSFWorkbook workbook = new XSSFWorkbook(input);
@@ -211,12 +211,8 @@ class CaseTypesOrderImportTest extends BaseTest {
             var rows = new uk.gov.hmcts.befta.dse.ccd.definition.converter.SheetReader()
                 .transformToJson(workbook.getSheet("CaseType"));
             assertThat(rows).hasSize(2);
-            ((com.fasterxml.jackson.databind.node.ObjectNode) rows.get(0)).remove("CaseTypesOrder");
-            var second = mapper.createObjectNode();
-            second.set("Name", rows.get(1).get("Name"));
-            second.setAll((com.fasterxml.jackson.databind.node.ObjectNode) rows.get(1));
-            second.put("CaseTypesOrder", 63);
-            rows.set(1, second);
+            ((com.fasterxml.jackson.databind.node.ObjectNode) rows.get(0)).put("CaseTypesOrder", "");
+            ((com.fasterxml.jackson.databind.node.ObjectNode) rows.get(1)).put("CaseTypesOrder", 63);
             workbook.removeSheetAt(workbook.getSheetIndex("CaseType"));
             new uk.gov.hmcts.befta.dse.ccd.definition.converter.SheetWriter()
                 .addSheetToXlxs(workbook, "CaseType", rows);

@@ -50,7 +50,16 @@ The existing Gradle task generates the functional Cucumber report. A Cucumber dr
 run checks step bindings only; it does not provide evidence of HTTP execution.
 
 S-146.9 deliberately uses the shared `ccd-test-definitions` dependency, rather than an API-local
-definition. Its BEFTA_MASTER workbook is generated from that dependency's JSON. The pinned
-`7.26.18_CCD-7762` pre-release includes the configured values; the dependency must be published
-to the shared Maven repository before a clean CI agent can resolve it. The matching BEFTA
-`9.2.13_CCD-7762` pre-release validates the optional column before Excel-to-JSON conversion.
+definition. Its BEFTA_MASTER workbook is generated from that dependency's JSON. The candidate
+`7.26.19_CCD-7762` retains the configured values and uses released BEFTA `9.2.12`.
+The candidate dependency must be available before a clean CI agent can resolve it.
+
+Definition Store validates optional whole-number values from 1 to 99 at the import endpoint.
+BEFTA supplies test workbooks; it does not own these business rules. The fixtures keep
+`CaseTypesOrder` last and present in the first record, with consistent field order, so the
+released positional converter can generate them without a shared converter rewrite.
+
+Invalid-input tests import XLSX bytes directly into Definition Store. BEFTA `9.2.12` can
+truncate numeric fractions during conversion, so converting an invalid workbook first
+would not test rejection of the original value. Converter precision improvements remain
+separate work; Definition Store cannot recover information lost before import.
