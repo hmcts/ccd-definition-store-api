@@ -104,8 +104,14 @@ allprojects {
         checkstyle {
             toolVersion = '10.26.1'
         }
+    
+        tasks.named('checkstyleMain') {
+            doFirst {
+                reports.xml.outputLocation.get().asFile.parentFile.mkdirs()
+            }
+        }
     }
-
+    
     repositories {
         mavenLocal()
         mavenCentral()
