@@ -1,8 +1,5 @@
 # AAT Test Environment Script
 
-For the manual CCD-6251 schema and Flyway history rollback, see
-[rollback-ccd-6251.md](rollback-ccd-6251.md).
-
 Use `scripts/aat-env.sh` to export the BEFTA/test-runner environment needed for smoke and functional tests against AAT dependencies.
 
 The script does not replace `.aat-remote-env`. `runRemoteAat` uses `.aat-remote-env` for the local application
