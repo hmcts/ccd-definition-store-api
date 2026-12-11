@@ -1,5 +1,4 @@
 import java.nio.charset.StandardCharsets
-import java.nio.file.Files
 
 plugins {
     id 'application'
@@ -104,22 +103,6 @@ allprojects {
     plugins.withId('checkstyle') {
         checkstyle {
             toolVersion = '10.26.1'
-        }
-
-        tasks.withType(Checkstyle).configureEach { checkstyleTask ->
-            def reportDirectory = layout.buildDirectory.dir("reports/checkstyle/${checkstyleTask.name}")
-            reports {
-                xml.outputLocation = reportDirectory.map { it.file('report.xml') }
-                html.outputLocation = reportDirectory.map { it.file('report.html') }
-                sarif.outputLocation = reportDirectory.map { it.file('report.sarif') }
-            }
-            doFirst {
-                reports.findAll { it.required.get() }.each { report ->
-                    def reportPath = report.outputLocation.get().asFile.toPath()
-                    Files.createDirectories(reportPath.parent)
-                    logger.info("Checkstyle report for ${path}: ${reportPath}")
-                }
-            }
         }
     }
 
