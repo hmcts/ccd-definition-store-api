@@ -158,11 +158,6 @@ withPipeline(type, product, app) {
 
     before('smoketest:aat') {
         env.DEFINITION_STORE_URL_BASE = "https://ccd-definition-store-api-staging.aat.platform.hmcts.net"
-        // Master data setup runs before the AKS deployment. Import again through the
-        // deployed staging application so new definition columns are persisted.
-        steps.withEnv(['TEST_DATA_LOAD_SKIP_PERIOD=0']) {
-            builder.highLevelDataSetup('aat')
-        }
     }
 
     afterAlways('smoketest:aat') {
