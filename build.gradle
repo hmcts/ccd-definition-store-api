@@ -106,10 +106,18 @@ allprojects {
             toolVersion = '10.26.1'
         }
 
-        tasks.withType(Checkstyle).configureEach {
+        tasks.withType(Checkstyle).configureEach { checkstyleTask ->
+            def reportDirectory = layout.buildDirectory.dir("reports/checkstyle/${checkstyleTask.name}")
+            reports {
+                xml.outputLocation = reportDirectory.map { it.file('report.xml') }
+                html.outputLocation = reportDirectory.map { it.file('report.html') }
+                sarif.outputLocation = reportDirectory.map { it.file('report.sarif') }
+            }
             doFirst {
                 reports.findAll { it.required.get() }.each { report ->
-                    Files.createDirectories(report.outputLocation.get().asFile.parentFile.toPath())
+                    def reportPath = report.outputLocation.get().asFile.toPath()
+                    Files.createDirectories(reportPath.parent)
+                    logger.info("Checkstyle report for ${path}: ${reportPath}")
                 }
             }
         }
