@@ -47,6 +47,7 @@ ext {
     junitPlatform = '1.14.4'
     junitJupiterVersion = '5.12.2'
     springDocVersion = '2.10.1'
+    swaggerAnnotationsVersion = '2.2.55'
     hamcrestVersion = '3.0'
     flywayVersion = '12.11.0'
     reformLogging = '6.1.9'
@@ -59,7 +60,7 @@ ext {
     feignJackson = '13.9'
     gsonVersion = '2.13.2'
     testcontainersVersion = '1.21.4'
-    ccdTestDefinitionVersion = '7.26.18'
+    ccdTestDefinitionVersion = '7.26.19_CCD-7762'
     beftaFwVersion = '9.2.12'
     limits = [
             'instruction': 99,
