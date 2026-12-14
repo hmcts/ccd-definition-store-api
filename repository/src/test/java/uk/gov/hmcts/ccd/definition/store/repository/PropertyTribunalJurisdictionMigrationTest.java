@@ -4,6 +4,7 @@ import org.flywaydb.core.Flyway;
 import org.flywaydb.core.api.configuration.FluentConfiguration;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -34,22 +35,45 @@ class PropertyTribunalJurisdictionMigrationTest {
 
     @ParameterizedTest
     @CsvSource({"aat, true", "prod, false"})
-    void renamesOnlyTheLatestPropertyTribunalJurisdictionInTheRequestedEnvironments(
+    void renamesOnlyTheLatestAndUiLinkedPropertyTribunalVersionsInTheRequestedEnvironments(
         String environment, boolean shouldRename
     ) {
         String host = DB_HOST.formatted(environment);
         JdbcTemplate jdbc = prepareDatabase(host);
         insertJurisdiction(jdbc, "PT", 1, CIVIL_NAME, CIVIL_DESCRIPTION);
         insertJurisdiction(jdbc, "PT", 2, CIVIL_NAME, CIVIL_DESCRIPTION);
+        insertJurisdiction(jdbc, "PT", 3, CIVIL_NAME, CIVIL_DESCRIPTION);
         insertJurisdiction(jdbc, "PCS", 1, CIVIL_NAME, CIVIL_DESCRIPTION);
+        linkUiConfig(jdbc, 2);
 
         migrate(host);
 
-        assertJurisdiction(jdbc, "PT", 2, shouldRename ? TRIBUNAL_NAME : CIVIL_NAME,
-            shouldRename ? TRIBUNAL_DESCRIPTION : CIVIL_DESCRIPTION);
+        String expectedName = shouldRename ? TRIBUNAL_NAME : CIVIL_NAME;
+        String expectedDescription = shouldRename ? TRIBUNAL_DESCRIPTION : CIVIL_DESCRIPTION;
+        assertJurisdiction(jdbc, "PT", 3, expectedName, expectedDescription);
+        assertJurisdiction(jdbc, "PT", 2, expectedName, expectedDescription);
+        assertThat(jdbc.queryForObject("""
+            SELECT jurisdiction.name FROM public.jurisdiction_ui_config AS ui_config
+            JOIN public.jurisdiction ON jurisdiction.id = ui_config.jurisdiction_id
+            WHERE jurisdiction.reference = 'PT' AND jurisdiction.version = 2
+            """, String.class)).isEqualTo(expectedName);
         assertJurisdiction(jdbc, "PT", 1, CIVIL_NAME, CIVIL_DESCRIPTION);
         assertJurisdiction(jdbc, "PCS", 1, CIVIL_NAME, CIVIL_DESCRIPTION);
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM public.jurisdiction", Integer.class)).isEqualTo(3);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM public.jurisdiction", Integer.class)).isEqualTo(4);
+    }
+
+    @Test
+    void fillsMissingDescriptionsForCurrentAndUiLinkedPropertyTribunalVersions() {
+        String host = DB_HOST.formatted("aat");
+        JdbcTemplate jdbc = prepareDatabase(host);
+        insertJurisdiction(jdbc, "PT", 1, CIVIL_NAME, null);
+        insertJurisdiction(jdbc, "PT", 2, CIVIL_NAME, null);
+        linkUiConfig(jdbc, 1);
+
+        migrate(host);
+
+        assertJurisdiction(jdbc, "PT", 1, TRIBUNAL_NAME, TRIBUNAL_DESCRIPTION);
+        assertJurisdiction(jdbc, "PT", 2, TRIBUNAL_NAME, TRIBUNAL_DESCRIPTION);
     }
 
     @ParameterizedTest
@@ -58,16 +82,17 @@ class PropertyTribunalJurisdictionMigrationTest {
         "Custom name, Civil Possession Jurisdiction",
         "Civil Possession, Custom description"
     })
-    void preservesExistingLabelsWhenTheLatestVersionDoesNotHaveBothCopiedValues(String name, String description) {
+    void preservesLabelsThatAreAlreadyCorrectOrCustom(String name, String description) {
         String host = DB_HOST.formatted("aat");
         JdbcTemplate jdbc = prepareDatabase(host);
-        insertJurisdiction(jdbc, "PT", 1, CIVIL_NAME, CIVIL_DESCRIPTION);
+        insertJurisdiction(jdbc, "PT", 1, name, description);
         insertJurisdiction(jdbc, "PT", 2, name, description);
+        linkUiConfig(jdbc, 1);
 
         migrate(host);
 
         assertJurisdiction(jdbc, "PT", 2, name, description);
-        assertJurisdiction(jdbc, "PT", 1, CIVIL_NAME, CIVIL_DESCRIPTION);
+        assertJurisdiction(jdbc, "PT", 1, name, description);
     }
 
     private JdbcTemplate prepareDatabase(String host) {
@@ -78,6 +103,7 @@ class PropertyTribunalJurisdictionMigrationTest {
     }
 
     private void migrate(String host) {
+        configuration(host).target("20261214.8822").load().migrate();
         configuration(host).load().migrate();
     }
 
@@ -94,6 +120,13 @@ class PropertyTribunalJurisdictionMigrationTest {
             INSERT INTO public.jurisdiction (reference, version, name, description, created_at)
             VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP)
             """, reference, version, name, description);
+    }
+
+    private void linkUiConfig(JdbcTemplate jdbc, int version) {
+        jdbc.update("""
+            INSERT INTO public.jurisdiction_ui_config (shuttered, jurisdiction_id)
+            SELECT false, id FROM public.jurisdiction WHERE reference = 'PT' AND version = ?
+            """, version);
     }
 
     private void assertJurisdiction(JdbcTemplate jdbc, String reference, int version, String name, String description) {
