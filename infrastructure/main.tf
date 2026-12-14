@@ -56,7 +56,7 @@ data "azurerm_key_vault_secret" "definition_store_s2s_secret" {
 ///////////////////////
 
 module "postgresql_v15" {
-  source = "git@github.com:hmcts/terraform-module-postgresql-flexible?ref=DTSPO-30107-additional-postgres-admins"
+  source = "git@github.com:hmcts/terraform-module-postgresql-flexible?ref=master"
   providers = {
     azurerm.postgres_network = azurerm.postgres_network
   }
@@ -86,6 +86,7 @@ module "postgresql_v15" {
   name                       = local.db_name
   pgsql_sku                  = var.pgsql_sku
   pgsql_storage_mb           = var.pgsql_storage_mb
+  service_criticality        = var.service_criticality
   action_group_name          = join("-", [var.action_group_name, local.db_name, var.env])
   email_address_key          = var.email_address_key
   email_address_key_vault_id = data.azurerm_key_vault.ccd_shared_key_vault.id
