@@ -78,11 +78,18 @@ class PropertyTribunalJurisdictionMigrationTest {
 
     @ParameterizedTest
     @CsvSource({
-        "Property Tribunal, Property Tribunal Jurisdiction",
-        "Custom name, Civil Possession Jurisdiction",
-        "Civil Possession, Custom description"
+        "Civil Possession, Property Tribunal Jurisdiction, Property Tribunal, Property Tribunal Jurisdiction",
+        "Property Tribunal, Civil Possession Jurisdiction, Property Tribunal, Property Tribunal Jurisdiction",
+        "Property Tribunal, , Property Tribunal, Property Tribunal Jurisdiction",
+        "Property Tribunal, Property Tribunal Jurisdiction, Property Tribunal, Property Tribunal Jurisdiction",
+        "Custom name, Civil Possession Jurisdiction, Custom name, Property Tribunal Jurisdiction",
+        "Civil Possession, Custom description, Property Tribunal, Custom description",
+        "Custom name, , Custom name, Property Tribunal Jurisdiction",
+        "Custom name, Custom description, Custom name, Custom description"
     })
-    void preservesLabelsThatAreAlreadyCorrectOrCustom(String name, String description) {
+    void correctsEachLabelIndependentlyAndPreservesCustomValues(
+        String name, String description, String expectedName, String expectedDescription
+    ) {
         String host = DB_HOST.formatted("aat");
         JdbcTemplate jdbc = prepareDatabase(host);
         insertJurisdiction(jdbc, "PT", 1, name, description);
@@ -91,8 +98,8 @@ class PropertyTribunalJurisdictionMigrationTest {
 
         migrate(host);
 
-        assertJurisdiction(jdbc, "PT", 2, name, description);
-        assertJurisdiction(jdbc, "PT", 1, name, description);
+        assertJurisdiction(jdbc, "PT", 2, expectedName, expectedDescription);
+        assertJurisdiction(jdbc, "PT", 1, expectedName, expectedDescription);
     }
 
     private JdbcTemplate prepareDatabase(String host) {
@@ -103,7 +110,7 @@ class PropertyTribunalJurisdictionMigrationTest {
     }
 
     private void migrate(String host) {
-        configuration(host).target("20261214.8822").load().migrate();
+        configuration(host).target("20261214.8822.2").load().migrate();
         configuration(host).load().migrate();
     }
 
