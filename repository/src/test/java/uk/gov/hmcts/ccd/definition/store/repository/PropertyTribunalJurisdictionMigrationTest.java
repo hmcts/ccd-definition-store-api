@@ -1,0 +1,106 @@
+package uk.gov.hmcts.ccd.definition.store.repository;
+
+import org.flywaydb.core.Flyway;
+import org.flywaydb.core.api.configuration.FluentConfiguration;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.DriverManagerDataSource;
+import org.testcontainers.containers.PostgreSQLContainer;
+import uk.gov.hmcts.ccd.definition.store.config.FlywayConfiguration;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+class PropertyTribunalJurisdictionMigrationTest {
+
+    private static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:15");
+    private static final String DB_HOST = "ccd-definition-store-api-postgres-db-v15-%s.postgres.database.azure.com";
+    private static final String CIVIL_NAME = "Civil Possession";
+    private static final String CIVIL_DESCRIPTION = "Civil Possession Jurisdiction";
+    private static final String TRIBUNAL_NAME = "Property Tribunal";
+    private static final String TRIBUNAL_DESCRIPTION = "Property Tribunal Jurisdiction";
+
+    @BeforeAll
+    static void startDatabase() {
+        POSTGRES.start();
+    }
+
+    @AfterAll
+    static void stopDatabase() {
+        POSTGRES.stop();
+    }
+
+    @ParameterizedTest
+    @CsvSource({"aat, true", "prod, false"})
+    void renamesOnlyTheLatestPropertyTribunalJurisdictionInTheRequestedEnvironments(
+        String environment, boolean shouldRename
+    ) {
+        String host = DB_HOST.formatted(environment);
+        JdbcTemplate jdbc = prepareDatabase(host);
+        insertJurisdiction(jdbc, "PT", 1, CIVIL_NAME, CIVIL_DESCRIPTION);
+        insertJurisdiction(jdbc, "PT", 2, CIVIL_NAME, CIVIL_DESCRIPTION);
+        insertJurisdiction(jdbc, "PCS", 1, CIVIL_NAME, CIVIL_DESCRIPTION);
+
+        migrate(host);
+
+        assertJurisdiction(jdbc, "PT", 2, shouldRename ? TRIBUNAL_NAME : CIVIL_NAME,
+            shouldRename ? TRIBUNAL_DESCRIPTION : CIVIL_DESCRIPTION);
+        assertJurisdiction(jdbc, "PT", 1, CIVIL_NAME, CIVIL_DESCRIPTION);
+        assertJurisdiction(jdbc, "PCS", 1, CIVIL_NAME, CIVIL_DESCRIPTION);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM public.jurisdiction", Integer.class)).isEqualTo(3);
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "Property Tribunal, Property Tribunal Jurisdiction",
+        "Custom name, Civil Possession Jurisdiction",
+        "Civil Possession, Custom description"
+    })
+    void preservesExistingLabelsWhenTheLatestVersionDoesNotHaveBothCopiedValues(String name, String description) {
+        String host = DB_HOST.formatted("aat");
+        JdbcTemplate jdbc = prepareDatabase(host);
+        insertJurisdiction(jdbc, "PT", 1, CIVIL_NAME, CIVIL_DESCRIPTION);
+        insertJurisdiction(jdbc, "PT", 2, name, description);
+
+        migrate(host);
+
+        assertJurisdiction(jdbc, "PT", 2, name, description);
+        assertJurisdiction(jdbc, "PT", 1, CIVIL_NAME, CIVIL_DESCRIPTION);
+    }
+
+    private JdbcTemplate prepareDatabase(String host) {
+        Flyway beforeRename = configuration(host).cleanDisabled(false).target("20261026.8419.2").load();
+        beforeRename.clean();
+        beforeRename.migrate();
+        return new JdbcTemplate(beforeRename.getConfiguration().getDataSource());
+    }
+
+    private void migrate(String host) {
+        configuration(host).load().migrate();
+    }
+
+    private FluentConfiguration configuration(String host) {
+        FluentConfiguration configuration = Flyway.configure().dataSource(
+            new DriverManagerDataSource(POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword())
+        );
+        new FlywayConfiguration().flywayCustomizer(host).customize(configuration);
+        return configuration;
+    }
+
+    private void insertJurisdiction(JdbcTemplate jdbc, String reference, int version, String name, String description) {
+        jdbc.update("""
+            INSERT INTO public.jurisdiction (reference, version, name, description, created_at)
+            VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP)
+            """, reference, version, name, description);
+    }
+
+    private void assertJurisdiction(JdbcTemplate jdbc, String reference, int version, String name, String description) {
+        assertThat(jdbc.queryForMap("""
+            SELECT name, description FROM public.jurisdiction WHERE reference = ? AND version = ?
+            """, reference, version))
+            .containsEntry("name", name)
+            .containsEntry("description", description);
+    }
+}
