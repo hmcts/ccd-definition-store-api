@@ -100,6 +100,10 @@ dependencyManagement {
 allprojects {
     group 'uk.gov.hmcts.ccd.definition'
 
+    plugins.withId('org.owasp.dependencycheck') {
+        dependencyCheck.outputDirectory.set(layout.buildDirectory.dir('reports/dependency-check'))
+    }
+
     plugins.withId('checkstyle') {
         checkstyle {
             toolVersion = '10.26.1'
