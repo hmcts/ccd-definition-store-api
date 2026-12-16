@@ -12,12 +12,10 @@ import uk.gov.hmcts.ccd.definition.store.repository.CaseFieldEntityUtil;
 import uk.gov.hmcts.ccd.definition.store.repository.entity.DisplayGroupCaseFieldEntity;
 import uk.gov.hmcts.ccd.definition.store.repository.entity.DisplayGroupEntity;
 import uk.gov.hmcts.ccd.definition.store.repository.entity.DisplayGroupType;
-import uk.gov.hmcts.ccd.definition.store.repository.entity.FieldEntity;
 
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
-import java.util.Set;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
@@ -38,9 +36,11 @@ public class TabShowConditionValidatorImpl implements DisplayGroupValidator {
     public ValidationResult validate(DisplayGroupEntity thisDisplayGroup, List<DisplayGroupEntity> allDisplayGroups) {
         ValidationResult validationResult = new ValidationResult();
         List<DisplayGroupEntity> allTabDisplayGroups = getAllTabDisplayGroups(thisDisplayGroup, allDisplayGroups);
+        boolean tabShowCondition = hasTabShowCondition(thisDisplayGroup);
+        boolean fieldShowCondition = hasFieldShowCondition(thisDisplayGroup);
 
         // Excel CaseTypeTab.TabShowCondition
-        if (hasTabShowCondition(thisDisplayGroup)) {
+        if (tabShowCondition) {
             ShowCondition showCondition;
             try {
                 showCondition = showConditionParser.parseShowCondition(thisDisplayGroup.getShowCondition());
@@ -48,13 +48,9 @@ public class TabShowConditionValidatorImpl implements DisplayGroupValidator {
                 validationResult.addError(new DisplayGroupInvalidTabShowCondition(thisDisplayGroup));
                 return validationResult;
             }
-
-            Set<String> allSubTypePossibilities = caseFieldEntityUtil
-                .buildDottedComplexFieldPossibilities(thisDisplayGroup.getCaseType().getCaseFields().stream()
-                    .map(FieldEntity.class::cast).collect(Collectors.toSet()));
-
             showCondition.getFieldsWithSubtypes().forEach(showConditionField -> {
-                if (!allSubTypePossibilities.contains(showConditionField)) {
+                if (!caseFieldEntityUtil.isDottedComplexFieldPossibility(
+                    showConditionField, thisDisplayGroup.getCaseType().getCaseFields())) {
                     validationResult.addError(
                         new DisplayGroupInvalidTabShowCondition(showConditionField, thisDisplayGroup));
                 }
@@ -71,7 +67,7 @@ public class TabShowConditionValidatorImpl implements DisplayGroupValidator {
         }
 
         // Excel CaseTypeTab.FieldShowCondition
-        if (hasFieldShowCondition(thisDisplayGroup)) {
+        if (fieldShowCondition) {
             for (DisplayGroupCaseFieldEntity caseField : thisDisplayGroup.getDisplayGroupCaseFields()) {
                 if (caseField.getShowCondition() != null) {
                     ShowCondition showCondition;
@@ -81,12 +77,9 @@ public class TabShowConditionValidatorImpl implements DisplayGroupValidator {
                         validationResult.addError(new DisplayGroupInvalidTabFieldShowCondition(caseField));
                         return validationResult;
                     }
-
-                    Set<String> allSubTypePossibilities = caseFieldEntityUtil
-                        .buildDottedComplexFieldPossibilities(thisDisplayGroup.getCaseType().getCaseFields());
-
                     showCondition.getFieldsWithSubtypes().forEach(showConditionField -> {
-                        if (!allSubTypePossibilities.contains(showConditionField)) {
+                        if (!caseFieldEntityUtil.isDottedComplexFieldPossibility(
+                            showConditionField, thisDisplayGroup.getCaseType().getCaseFields())) {
                             validationResult.addError(
                                 new DisplayGroupInvalidTabFieldShowCondition(showConditionField, caseField));
                         }

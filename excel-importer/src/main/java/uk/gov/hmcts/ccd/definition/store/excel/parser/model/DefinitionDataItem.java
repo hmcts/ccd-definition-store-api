@@ -2,7 +2,6 @@ package uk.gov.hmcts.ccd.definition.store.excel.parser.model;
 
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.math.NumberUtils;
-import org.apache.commons.lang3.tuple.Pair;
 import uk.gov.hmcts.ccd.definition.store.excel.endpoint.exception.MapperException;
 import uk.gov.hmcts.ccd.definition.store.excel.util.mapper.ColumnName;
 import uk.gov.hmcts.ccd.definition.store.excel.util.mapper.SheetName;
@@ -14,16 +13,23 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Date;
+import java.util.HashMap;
 import java.util.List;
-import java.util.Optional;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
 
 import static org.apache.commons.lang3.StringUtils.isBlank;
 
 public class DefinitionDataItem {
 
+    private static final int COLUMN_COUNT = ColumnName.values().length;
+    private static final Map<String, ColumnName> COLUMN_NAMES = columnNames();
+
     private final String sheetName;
-    private final List<Pair<String, Object>> attributes;
+    private final SheetName sheet;
+    private final List<Object> attributes;
+    private final byte[] attributeIndexes;
 
     private static final String NO_COLUMN = "Couldn't find the column %s in the sheet %s";
     private static final String INVALID_VALUE_COLUMN = "Invalid value '%s' is found in column '%s' in the sheet '%s'";
@@ -33,28 +39,32 @@ public class DefinitionDataItem {
 
     public DefinitionDataItem(String sheetName) {
         this.sheetName = sheetName;
+        this.sheet = SheetName.forName(sheetName);
         attributes = new ArrayList<>();
+        attributeIndexes = new byte[COLUMN_COUNT];
     }
 
     public void addAttribute(ColumnName columnName, Object value) {
-        attributes.add(Pair.of(columnName.toString(), value));
+        int ordinal = columnName.ordinal();
+        if (attributeIndexes[ordinal] == 0) {
+            attributes.add(value);
+            attributeIndexes[ordinal] = (byte) attributes.size();
+        }
     }
 
     public void addAttribute(String key, Object value) {
-        attributes.add(Pair.of(key, value));
+        ColumnName columnName = COLUMN_NAMES.get(key.toLowerCase(Locale.ENGLISH));
+        if (columnName != null) {
+            addAttribute(columnName, value);
+        }
     }
 
     public Object findAttribute(ColumnName columnName) {
         final String name = columnName.toString();
-        final Object
-            result =
-            attributes.stream()
-                .filter(attribute -> columnName.equalsColumnNameOrAlias(attribute.getKey()))
-                .findFirst()
-                .map(Pair::getValue)
-                .orElse(null);
+        int attributeIndex = Byte.toUnsignedInt(attributeIndexes[columnName.ordinal()]);
+        final Object result = attributeIndex == 0 ? null : attributes.get(attributeIndex - 1);
 
-        if (ColumnName.isRequired(SheetName.forName(sheetName), columnName)) {
+        if (ColumnName.isRequired(sheet, columnName)) {
             if (result == null) {
                 throw new MapperException(String.format(NO_COLUMN, name, sheetName));
             }
@@ -63,6 +73,17 @@ public class DefinitionDataItem {
             }
         }
         return result;
+    }
+
+    private static Map<String, ColumnName> columnNames() {
+        Map<String, ColumnName> columnNames = new HashMap<>();
+        for (ColumnName columnName : ColumnName.values()) {
+            columnNames.put(columnName.toString().toLowerCase(Locale.ENGLISH), columnName);
+            for (String alias : columnName.getAliases()) {
+                columnNames.put(alias.toLowerCase(Locale.ENGLISH), columnName);
+            }
+        }
+        return columnNames;
     }
 
     public String getString(ColumnName columnName) {

@@ -7,6 +7,7 @@ import uk.gov.hmcts.ccd.definition.store.excel.util.mapper.ColumnName;
 import uk.gov.hmcts.ccd.definition.store.excel.util.mapper.SheetName;
 
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -28,6 +29,83 @@ class HiddenFieldsValidatorTest {
     @BeforeEach
     void setup() {
         definitionSheets = new LinkedHashMap<>();
+    }
+
+    @Test
+    void shouldCollectBulkValidationErrorsInSheetOrder() {
+        DefinitionSheet complexTypes = addDefinitionSheet(SheetName.COMPLEX_TYPES);
+        addDefinitionSheet(SheetName.CASE_FIELD);
+        addDefinitionSheet(SheetName.CASE_EVENT_TO_FIELDS);
+
+        DefinitionDataItem first = invalidComplexType("First", "bad-1");
+        DefinitionDataItem second = invalidComplexType("Second", "bad-2");
+        complexTypes.addDataItem(first);
+        complexTypes.addDataItem(second);
+
+        MapperException exception = assertThrows(MapperException.class,
+            () -> validator.validateComplexTypesHiddenFields(
+                List.of(List.of(first), List.of(second)), definitionSheets));
+
+        assertThat(exception.getMessage(), is(
+            "Invalid value 'bad-1' is found in column 'RetainHiddenValue' in the sheet 'ComplexTypes'\n"
+                + "Invalid value 'bad-2' is found in column 'RetainHiddenValue' in the sheet 'ComplexTypes'"));
+    }
+
+    @Test
+    void shouldValidateBulkComplexTypes_whenRetainedFieldsAreConfiguredAndOthersAreNotRetained() {
+        final DefinitionSheet complexTypes = addDefinitionSheet(SheetName.COMPLEX_TYPES);
+        final DefinitionDataItem retained = complexTypeItem("RetainedType", Boolean.TRUE);
+        final DefinitionDataItem notRetained = complexTypeItem("PlainType", Boolean.FALSE);
+        complexTypes.addDataItem(retained);
+        complexTypes.addDataItem(notRetained);
+        addCaseFieldUsingType("retainedField", "RetainedType", Boolean.TRUE);
+
+        validator.validateComplexTypesHiddenFields(List.of(List.of(retained), List.of(notRetained)),
+            definitionSheets);
+    }
+
+    @Test
+    void shouldReportOnlyMisconfiguredRetainedComplexTypes_whenValidatingInBulk() {
+        final DefinitionSheet complexTypes = addDefinitionSheet(SheetName.COMPLEX_TYPES);
+        final DefinitionDataItem valid = complexTypeItem("ValidType", Boolean.TRUE);
+        final DefinitionDataItem misconfigured = complexTypeItem("MisconfiguredType", Boolean.TRUE);
+        final DefinitionDataItem notRetained = complexTypeItem("PlainType", Boolean.FALSE);
+        complexTypes.addDataItem(valid);
+        complexTypes.addDataItem(misconfigured);
+        complexTypes.addDataItem(notRetained);
+        addCaseFieldUsingType("validField", "ValidType", Boolean.TRUE);
+        addCaseFieldUsingType("misconfiguredField", "MisconfiguredType", Boolean.FALSE);
+
+        MapperException exception = assertThrows(MapperException.class,
+            () -> validator.validateComplexTypesHiddenFields(
+                List.of(List.of(valid, misconfigured), List.of(notRetained)), definitionSheets));
+
+        assertThat(exception.getMessage(), is("'retainHiddenValue' has been incorrectly configured or is invalid "
+            + "for fieldID ['misconfiguredField'] on ['CaseEventToFields']"));
+    }
+
+    private DefinitionDataItem complexTypeItem(String id, Boolean retainHiddenValue) {
+        DefinitionDataItem item = new DefinitionDataItem(SheetName.COMPLEX_TYPES.getName());
+        item.addAttribute(ColumnName.ID, id);
+        item.addAttribute(ColumnName.LIST_ELEMENT_CODE, "");
+        item.addAttribute(ColumnName.FIELD_TYPE, "Text");
+        item.addAttribute(ColumnName.RETAIN_HIDDEN_VALUE, retainHiddenValue);
+        return item;
+    }
+
+    private void addCaseFieldUsingType(String caseFieldId, String fieldType, Boolean eventRetainHiddenValue) {
+        DefinitionSheet caseFields = definitionSheet(SheetName.CASE_FIELD);
+        DefinitionDataItem caseField = new DefinitionDataItem(SheetName.CASE_FIELD.getName());
+        caseField.addAttribute(ColumnName.ID, caseFieldId);
+        caseField.addAttribute(ColumnName.FIELD_TYPE, fieldType);
+        caseFields.addDataItem(caseField);
+
+        final DefinitionSheet caseEventToFields = definitionSheet(SheetName.CASE_EVENT_TO_FIELDS);
+        DefinitionDataItem eventField = new DefinitionDataItem(SheetName.CASE_EVENT_TO_FIELDS.getName());
+        eventField.addAttribute(ColumnName.CASE_FIELD_ID, caseFieldId);
+        eventField.addAttribute(ColumnName.RETAIN_HIDDEN_VALUE, eventRetainHiddenValue);
+        eventField.addAttribute(ColumnName.FIELD_SHOW_CONDITION, "x=yes");
+        caseEventToFields.addDataItem(eventField);
     }
 
     @Test
@@ -910,11 +988,23 @@ class HiddenFieldsValidatorTest {
         addDefinitionSheet(SheetName.FIXED_LISTS);
     }
 
+    private DefinitionSheet definitionSheet(SheetName sheetName) {
+        DefinitionSheet sheet = definitionSheets.get(sheetName.getName());
+        return sheet != null ? sheet : addDefinitionSheet(sheetName);
+    }
+
     private DefinitionSheet addDefinitionSheet(SheetName sheetName) {
         final DefinitionSheet sheet = new DefinitionSheet();
         sheet.setName(sheetName.toString());
         definitionSheets.put(sheetName.getName(), sheet);
         return sheet;
+    }
+
+    private DefinitionDataItem invalidComplexType(String id, String retainHiddenValue) {
+        DefinitionDataItem item = new DefinitionDataItem(SheetName.COMPLEX_TYPES.getName());
+        item.addAttribute(ColumnName.ID, id);
+        item.addAttribute(ColumnName.RETAIN_HIDDEN_VALUE, retainHiddenValue);
+        return item;
     }
 
     private void addDataItem(final DefinitionSheet sheetCT) {
