@@ -21,11 +21,16 @@ import static java.util.stream.Collectors.toList;
 public class HiddenFieldsValidator {
     public Boolean parseComplexTypesHiddenFields(DefinitionDataItem definitionDataItem,
                                                  Map<String, DefinitionSheet> definitionSheets) {
-        return parseComplexTypesHiddenFields(definitionDataItem, new ComplexTypesValidationIndex(definitionSheets));
+        final Boolean retainHiddenValue = definitionDataItem.getRetainHiddenValue();
+        if (!Boolean.TRUE.equals(retainHiddenValue)) {
+            return retainHiddenValue;
+        }
+        validateRetainedHiddenFields(definitionDataItem, new ComplexTypesValidationIndex(definitionSheets));
+        return true;
     }
 
-    private Boolean parseComplexTypesHiddenFields(DefinitionDataItem definitionDataItem,
-                                                  ComplexTypesValidationIndex index) {
+    private void validateRetainedHiddenFields(DefinitionDataItem definitionDataItem,
+                                              ComplexTypesValidationIndex index) {
         final String definitionItemId = definitionDataItem.getId();
 
         List<DefinitionDataItem> caseFieldList = index.caseFieldsByType.getOrDefault(
@@ -38,18 +43,22 @@ public class HiddenFieldsValidator {
 
         validateCaseEventToFields(definitionDataItem, index, caseFieldList, caseEventToFieldListFiltered);
         validateSubFieldConfiguration(caseFieldList, definitionDataItem, index);
-
-        return definitionDataItem.getRetainHiddenValue();
     }
 
     public void validateComplexTypesHiddenFields(Collection<List<DefinitionDataItem>> complexTypes,
                                                  Map<String, DefinitionSheet> definitionSheets) {
-        ComplexTypesValidationIndex index = new ComplexTypesValidationIndex(definitionSheets);
+        ComplexTypesValidationIndex index = null;
         List<String> errors = new ArrayList<>();
         for (List<DefinitionDataItem> complexType : complexTypes) {
             for (DefinitionDataItem definitionDataItem : complexType) {
                 try {
-                    parseComplexTypesHiddenFields(definitionDataItem, index);
+                    if (!Boolean.TRUE.equals(definitionDataItem.getRetainHiddenValue())) {
+                        continue;
+                    }
+                    if (index == null) {
+                        index = new ComplexTypesValidationIndex(definitionSheets);
+                    }
+                    validateRetainedHiddenFields(definitionDataItem, index);
                 } catch (RuntimeException exception) {
                     errors.add(exception.getMessage());
                 }
