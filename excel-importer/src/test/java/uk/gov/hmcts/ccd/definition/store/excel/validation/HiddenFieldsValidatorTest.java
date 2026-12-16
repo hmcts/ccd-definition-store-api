@@ -52,6 +52,63 @@ class HiddenFieldsValidatorTest {
     }
 
     @Test
+    void shouldValidateBulkComplexTypes_whenRetainedFieldsAreConfiguredAndOthersAreNotRetained() {
+        final DefinitionSheet complexTypes = addDefinitionSheet(SheetName.COMPLEX_TYPES);
+        final DefinitionDataItem retained = complexTypeItem("RetainedType", Boolean.TRUE);
+        final DefinitionDataItem notRetained = complexTypeItem("PlainType", Boolean.FALSE);
+        complexTypes.addDataItem(retained);
+        complexTypes.addDataItem(notRetained);
+        addCaseFieldUsingType("retainedField", "RetainedType", Boolean.TRUE);
+
+        validator.validateComplexTypesHiddenFields(List.of(List.of(retained), List.of(notRetained)),
+            definitionSheets);
+    }
+
+    @Test
+    void shouldReportOnlyMisconfiguredRetainedComplexTypes_whenValidatingInBulk() {
+        final DefinitionSheet complexTypes = addDefinitionSheet(SheetName.COMPLEX_TYPES);
+        final DefinitionDataItem valid = complexTypeItem("ValidType", Boolean.TRUE);
+        final DefinitionDataItem misconfigured = complexTypeItem("MisconfiguredType", Boolean.TRUE);
+        final DefinitionDataItem notRetained = complexTypeItem("PlainType", Boolean.FALSE);
+        complexTypes.addDataItem(valid);
+        complexTypes.addDataItem(misconfigured);
+        complexTypes.addDataItem(notRetained);
+        addCaseFieldUsingType("validField", "ValidType", Boolean.TRUE);
+        addCaseFieldUsingType("misconfiguredField", "MisconfiguredType", Boolean.FALSE);
+
+        MapperException exception = assertThrows(MapperException.class,
+            () -> validator.validateComplexTypesHiddenFields(
+                List.of(List.of(valid, misconfigured), List.of(notRetained)), definitionSheets));
+
+        assertThat(exception.getMessage(), is("'retainHiddenValue' has been incorrectly configured or is invalid "
+            + "for fieldID ['misconfiguredField'] on ['CaseEventToFields']"));
+    }
+
+    private DefinitionDataItem complexTypeItem(String id, Boolean retainHiddenValue) {
+        DefinitionDataItem item = new DefinitionDataItem(SheetName.COMPLEX_TYPES.getName());
+        item.addAttribute(ColumnName.ID, id);
+        item.addAttribute(ColumnName.LIST_ELEMENT_CODE, "");
+        item.addAttribute(ColumnName.FIELD_TYPE, "Text");
+        item.addAttribute(ColumnName.RETAIN_HIDDEN_VALUE, retainHiddenValue);
+        return item;
+    }
+
+    private void addCaseFieldUsingType(String caseFieldId, String fieldType, Boolean eventRetainHiddenValue) {
+        DefinitionSheet caseFields = definitionSheet(SheetName.CASE_FIELD);
+        DefinitionDataItem caseField = new DefinitionDataItem(SheetName.CASE_FIELD.getName());
+        caseField.addAttribute(ColumnName.ID, caseFieldId);
+        caseField.addAttribute(ColumnName.FIELD_TYPE, fieldType);
+        caseFields.addDataItem(caseField);
+
+        final DefinitionSheet caseEventToFields = definitionSheet(SheetName.CASE_EVENT_TO_FIELDS);
+        DefinitionDataItem eventField = new DefinitionDataItem(SheetName.CASE_EVENT_TO_FIELDS.getName());
+        eventField.addAttribute(ColumnName.CASE_FIELD_ID, caseFieldId);
+        eventField.addAttribute(ColumnName.RETAIN_HIDDEN_VALUE, eventRetainHiddenValue);
+        eventField.addAttribute(ColumnName.FIELD_SHOW_CONDITION, "x=yes");
+        caseEventToFields.addDataItem(eventField);
+    }
+
+    @Test
     void shouldFail_whenNoShowConditionInCaseEventToFields() {
         DefinitionDataItem definitionDataItem = new DefinitionDataItem(SheetName.CASE_EVENT_TO_FIELDS.getName());
         definitionDataItem.addAttribute(ColumnName.FIELD_SHOW_CONDITION, null);
@@ -929,6 +986,11 @@ class HiddenFieldsValidatorTest {
         addDefinitionSheet(SheetName.CASE_FIELD).addDataItem(cf);
 
         addDefinitionSheet(SheetName.FIXED_LISTS);
+    }
+
+    private DefinitionSheet definitionSheet(SheetName sheetName) {
+        DefinitionSheet sheet = definitionSheets.get(sheetName.getName());
+        return sheet != null ? sheet : addDefinitionSheet(sheetName);
     }
 
     private DefinitionSheet addDefinitionSheet(SheetName sheetName) {
