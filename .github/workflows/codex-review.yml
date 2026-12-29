@@ -17,7 +17,7 @@ jobs:
       contents: read
       issues: write
       pull-requests: write
-    uses: hmcts/dtscs-code-review-action/.github/workflows/codex-review.yml@a04090836f7408791b0479abbd8c83604c7bfa37 # v1.0.0
+    uses: hmcts/dtscs-code-review-action/.github/workflows/codex-review.yml@8193f141dba3ee80d943b72cc70b470b1d57380f # v1.0.1
     with:
       target_branch: master
     secrets:
